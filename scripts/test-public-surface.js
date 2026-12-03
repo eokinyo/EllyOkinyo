@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /* Fail when a file Firebase Hosting would upload contains owner-tool copy,
-   or analytics/tracking code, or when /owner-ui.js would be part of that upload.
-   No dependencies. Also run by hosting predeploy. */
+   or disallowed analytics/tracking code, or when /owner-ui.js would be part of
+   that upload. Require the approved GA4 gtag.js snippet on every uploaded HTML
+   page. No dependencies. Also run by hosting predeploy. */
 const fs = require("fs");
 const path = require("path");
 
@@ -37,12 +38,12 @@ const MAILTO_WITH_ADDRESS = /mailto:\s*[^?\s"'<>]*@/i;
 const GMAIL_ADDRESS = /[A-Za-z0-9._%+-]+@(?:gmail|googlemail)\.com/i;
 const OBFUSCATED_ADDRESS = /[A-Za-z0-9._-]+(?:&#0*64;|&#x0*40;|&commat;)[A-Za-z0-9.-]+\.[a-z]{2,}/i;
 
-/* The site is cookieless and runs no analytics (removed 8 Oct 2026).
-   Any of these in an uploaded file stops the deploy. */
+/* GA4 gtag.js (G-B32YHK02EX) is required on every uploaded HTML page.
+   The Firebase Analytics SDK and other GA/Firebase analytics APIs stay banned. */
+const GA4_ID = "G-B32YHK02EX";
+const GA4_SRC = "https://www.googletagmanager.com/gtag/js?id=" + GA4_ID;
+const GA4_CONFIG = "gtag('config', '" + GA4_ID + "')";
 const ANALYTICS = [
-  "googletagmanager",
-  "gtag(",
-  "google-analytics",
   "firebase-analytics",
   "getAnalytics("
 ];
@@ -205,7 +206,11 @@ function main() {
     if (GMAIL_ADDRESS.test(text)) problems.push(rel + " contains a gmail.com address");
     if (OBFUSCATED_ADDRESS.test(text)) problems.push(rel + " contains an obfuscated email address");
     const tracker = findHit(text, ANALYTICS);
-    if (tracker) problems.push(rel + " contains analytics code " + JSON.stringify(tracker) + " (the site is cookieless; remove it)");
+    if (tracker) problems.push(rel + " contains analytics code " + JSON.stringify(tracker) + " (only the approved GA4 gtag.js snippet is allowed; remove it)");
+    if (ext === ".html") {
+      if (text.indexOf(GA4_SRC) === -1) problems.push(rel + " is missing the GA4 gtag.js snippet for " + GA4_ID);
+      if (text.indexOf(GA4_CONFIG) === -1) problems.push(rel + " is missing gtag config for " + GA4_ID);
+    }
   });
 
   if (problems.length) {

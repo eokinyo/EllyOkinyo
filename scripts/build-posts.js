@@ -122,6 +122,14 @@ function pageHtml(post) {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-B32YHK02EX"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-B32YHK02EX');
+</script>
 <title>${escapeHtml(fullTitle)}</title>
 <meta name="description" content="${escapeHtml(desc)}">
 <link rel="canonical" href="${url}">
@@ -166,7 +174,7 @@ ${markdownToHtml(post.body || "")}
 </main>
 <footer>
   <a href="https://ellyokinyo.com/#writing">All writing</a>
-  <p class="privacy">Visit counts are anonymised and no personal data is stored.</p>
+  <p class="privacy">This site uses Google Analytics to measure visits. Page visit counts are anonymised.</p>
 </footer>
 <script src="/share.js" defer></script>
 <script src="/counter.js" data-slug="${escapeHtml(slug)}" defer></script>
