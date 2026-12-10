@@ -61,8 +61,8 @@ const TEXT_EXT = {
 function loadHosting() {
   const cfg = JSON.parse(fs.readFileSync(path.join(root, "firebase.json"), "utf8"));
   const hosting = cfg && cfg.hosting;
-  if (!hosting || !Array.isArray(hosting.ignore) || !Array.isArray(hosting.rewrites)) {
-    throw new Error("firebase.json hosting.ignore and hosting.rewrites are required");
+  if (!hosting || !Array.isArray(hosting.ignore)) {
+    throw new Error("firebase.json hosting.ignore is required");
   }
   return hosting;
 }
@@ -171,14 +171,15 @@ function main() {
     }
   });
 
-  const rewrite = hosting.rewrites.find(function (r) { return r && r.destination === "/index.html"; });
-  if (!rewrite || rewrite.source !== "!/**/owner-ui.js") {
-    problems.push('hosting rewrites must send every path except **/owner-ui.js to /index.html so /owner-ui.js 404s');
-  }
-  const catchAll = hosting.rewrites.find(function (r) { return r && (r.source === "**" || r.source === "/**"); });
-  if (catchAll) {
-    problems.push("a catch-all rewrite would serve index.html for /owner-ui.js instead of 404");
-  }
+  /* team-ops #137: no rewrite may serve /index.html for missing paths (soft
+     404s). Missing paths must return a real 404 with 404.html. /owner-ui.js
+     stays out of the upload through hosting.ignore. */
+  const rewrites = Array.isArray(hosting.rewrites) ? hosting.rewrites : [];
+  rewrites.forEach(function (r) {
+    if (r && r.destination === "/index.html") {
+      problems.push("hosting rewrite " + JSON.stringify(r.source) + " serves /index.html for missing paths (soft 404); remove it");
+    }
+  });
 
   if (fs.existsSync(path.join(root, "owner-ui.js"))) {
     problems.push("owner-ui.js is still in the hosting root; move it under scripts/ so the upload cannot include it");
