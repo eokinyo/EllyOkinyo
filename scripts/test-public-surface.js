@@ -249,6 +249,13 @@ function main() {
     if (/(ad_storage|ad_user_data|ad_personalization)\s*:\s*["']granted["']/.test(c)) problems.push("consent.js grants an ad signal; only analytics_storage may be granted");
     if (!/analytics_storage:\s*"granted"/.test(c)) problems.push("consent.js never grants analytics_storage");
     if (/document\.cookie\s*=\s*[^;]*eo-consent/.test(c)) problems.push("consent.js must keep the choice in localStorage, not a cookie");
+    const bv = /var BANNER_VERSION = "([^"]+)"/.exec(c);
+    if (!bv) problems.push("consent.js must set BANNER_VERSION (the stored consent record names the banner text shown)");
+    else uploaded.filter(function (rel) { return path.extname(rel).toLowerCase() === ".html"; }).forEach(function (rel) {
+      const t = fs.readFileSync(path.join(root, rel), "utf8");
+      if (t.indexOf('data-banner-version="' + bv[1] + '"') === -1) problems.push(rel + " banner version does not match consent.js BANNER_VERSION " + bv[1]);
+    });
+    if (!/MAX_AGE_MS = 365 \* 24 \* 60 \* 60 \* 1000/.test(c)) problems.push("consent.js must ask again after 12 months (MAX_AGE_MS)");
   }
 
   if (problems.length) {

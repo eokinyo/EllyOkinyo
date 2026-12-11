@@ -9,12 +9,18 @@
      signals stay denied), loads gtag.js and configures the GA4 property named
      in data-ga on this script's tag. Reject (or no choice): nothing from Google
      is loaded, and any _ga* cookie is deleted.
+   - Basic consent mode: before a choice, and after Reject, no Google code is
+     requested at all (no cookieless pings).
    - The choice is kept in localStorage under "eo-consent" as
-     {"v":1,"choice":"accept"|"reject","date":"<ISO time>"}. No cookie holds the
-     choice. If the stored version is not the current one, the visitor is asked
-     again. If storage is blocked, the choice lasts for the current page only.
-   - Changing from Accept to Reject on a page that already loaded GA disables
-     the tag and deletes the _ga* cookies.
+     {"choice":"accept"|"reject","timestamp":"<ISO time>","bannerVersion":"..."}.
+     No cookie holds the choice. The visitor is asked again when the banner
+     version changes or 12 months after the stored timestamp. Every banner text
+     version stays in git (scripts/consent-snippets.js, data-banner-version).
+     If storage is blocked, the choice lasts for the current page only.
+   - Reject or withdrawal: consent update to denied, the _ga* cookies are
+     deleted host-only and on the registrable domain (domain=ellyokinyo.com and
+     .ellyokinyo.com), path=/, and if GA had already loaded on this page the page
+     reloads so the loaded tag stops.
    - Any element with data-consent-open (the footer "Cookie settings" link)
      reopens the banner.
    - The read counter (counter.js) is separate and untouched: it sets no cookie.
@@ -22,7 +28,9 @@
 (function () {
   "use strict";
   var KEY = "eo-consent";
-  var VERSION = 1;
+  /* Must equal data-banner-version on the banner markup (scripts/consent-snippets.js). */
+  var BANNER_VERSION = "2026-12-11-v2";
+  var MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000;   /* ask again after 12 months */
   var GTAG_SRC = "https://www.googletagmanager.com/gtag/js?id=";
 
   var CSS =
@@ -33,6 +41,8 @@
     ".consent-banner .consent-title{margin:0 0 6px;color:#fbf1c7;font-weight:700;font-size:17px}" +
     ".consent-banner .consent-title:focus{outline:none}" +
     ".consent-banner p{margin:0 0 14px}" +
+    ".consent-banner .consent-facts{font-size:12.5px;color:#948676}" +
+    ".consent-banner .consent-facts a{color:#b8bb26;text-decoration:underline;text-underline-offset:2px}" +
     ".consent-actions{display:flex;gap:10px}" +
     ".consent-actions button{flex:1;min-width:0;border:1px solid rgba(204,36,29,.55);background:transparent;color:#fbf1c7;" +
     "border-radius:12px;padding:10px 16px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;line-height:1.2}" +
@@ -54,12 +64,14 @@
       if (!raw) return null;
       try {
         var o = JSON.parse(raw);
-        if (o && o.v === VERSION && (o.choice === "accept" || o.choice === "reject")) return o.choice;
+        var t = o && Date.parse(o.timestamp);
+        if (o && o.bannerVersion === BANNER_VERSION && (o.choice === "accept" || o.choice === "reject") &&
+            isFinite(t) && t <= env.now() + 60000 && env.now() - t < MAX_AGE_MS) return o.choice;
       } catch (e2) {}
       return null;
     }
     function write(choice) {
-      try { env.storage.setItem(KEY, JSON.stringify({ v: VERSION, choice: choice, date: new Date(env.now()).toISOString() })); } catch (e) {}
+      try { env.storage.setItem(KEY, JSON.stringify({ choice: choice, timestamp: new Date(env.now()).toISOString(), bannerVersion: BANNER_VERSION })); } catch (e) {}
     }
 
     function purge() {
@@ -91,6 +103,7 @@
       if (env.gaId) env.win["ga-disable-" + env.gaId] = true;
       if (gaLoaded) env.gtag("consent", "update", { analytics_storage: "denied" });
       purge();
+      if (gaLoaded) env.reload();                 /* withdrawal: stop the tag that already runs */
     }
 
     return {
@@ -124,6 +137,7 @@
       cookieNames: function () { return document.cookie ? document.cookie.split(";").map(function (c) { return c.split("=")[0].trim(); }) : []; },
       setCookie: function (s) { document.cookie = s; },
       gtag: function () { window.gtag.apply(window, arguments); },
+      reload: function () { location.reload(); },
       loadScript: function (src) {
         var s = document.createElement("script"); s.async = true; s.src = src; document.head.appendChild(s);
       }
@@ -166,5 +180,5 @@
   }
 
   if (typeof window !== "undefined" && typeof document !== "undefined") boot();
-  else if (typeof module === "object" && module.exports) module.exports = { create: create, KEY: KEY, VERSION: VERSION };
+  else if (typeof module === "object" && module.exports) module.exports = { create: create, KEY: KEY, BANNER_VERSION: BANNER_VERSION, MAX_AGE_MS: MAX_AGE_MS };
 })();
