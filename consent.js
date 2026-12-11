@@ -1,0 +1,170 @@
+/* Cookie consent for Google Analytics on ellyokinyo.com (team-ops #145).
+
+   What it does
+   - Each page sets Consent Mode v2 to "denied" for analytics_storage,
+     ad_storage, ad_user_data and ad_personalization in an inline block before
+     this script (see scripts/consent-snippets.js). No Google code is requested
+     until the visitor presses Accept.
+   - Accept: stores the choice, sets analytics_storage to granted (the ad
+     signals stay denied), loads gtag.js and configures the GA4 property named
+     in data-ga on this script's tag. Reject (or no choice): nothing from Google
+     is loaded, and any _ga* cookie is deleted.
+   - The choice is kept in localStorage under "eo-consent" as
+     {"v":1,"choice":"accept"|"reject","date":"<ISO time>"}. No cookie holds the
+     choice. If the stored version is not the current one, the visitor is asked
+     again. If storage is blocked, the choice lasts for the current page only.
+   - Changing from Accept to Reject on a page that already loaded GA disables
+     the tag and deletes the _ga* cookies.
+   - Any element with data-consent-open (the footer "Cookie settings" link)
+     reopens the banner.
+   - The read counter (counter.js) is separate and untouched: it sets no cookie.
+   No dependencies. Plain ES5. */
+(function () {
+  "use strict";
+  var KEY = "eo-consent";
+  var VERSION = 1;
+  var GTAG_SRC = "https://www.googletagmanager.com/gtag/js?id=";
+
+  var CSS =
+    ".consent-banner{position:fixed;left:12px;right:12px;bottom:12px;z-index:2147483000;max-width:640px;margin:0 auto;" +
+    "background:#1d2021;border:1px solid rgba(204,36,29,.55);border-radius:18px;padding:20px;color:#a89984;" +
+    "font-family:inherit;font-size:14px;line-height:1.6;hyphens:none;-webkit-hyphens:none;box-shadow:0 6px 24px rgba(0,0,0,.5)}" +
+    ".consent-banner[hidden]{display:none}" +
+    ".consent-banner .consent-title{margin:0 0 6px;color:#fbf1c7;font-weight:700;font-size:17px}" +
+    ".consent-banner .consent-title:focus{outline:none}" +
+    ".consent-banner p{margin:0 0 14px}" +
+    ".consent-actions{display:flex;gap:10px}" +
+    ".consent-actions button{flex:1;min-width:0;border:1px solid rgba(204,36,29,.55);background:transparent;color:#fbf1c7;" +
+    "border-radius:12px;padding:10px 16px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;line-height:1.2}" +
+    ".consent-actions button:hover{border-color:#fe8019;color:#fff}" +
+    ".consent-actions button:focus-visible,.consent-link:focus-visible{outline:2px solid #fabd2f;outline-offset:2px}" +
+    ".consent-link{background:none;border:0;padding:0;font:inherit;color:#b8bb26;text-decoration:underline;text-underline-offset:2px;cursor:pointer}" +
+    ".consent-link:hover{color:#fabd2f}" +
+    "@media (prefers-reduced-motion:no-preference){.consent-banner{animation:consent-in 160ms ease-out}}" +
+    "@keyframes consent-in{from{opacity:0}to{opacity:1}}";
+
+  /* ---- decision logic; env holds everything that touches the browser, so tests can fake it ---- */
+  function create(env) {
+    var gaLoaded = false;
+    var state = { choice: null };
+
+    function read() {
+      var raw;
+      try { raw = env.storage.getItem(KEY); } catch (e) { return null; }
+      if (!raw) return null;
+      try {
+        var o = JSON.parse(raw);
+        if (o && o.v === VERSION && (o.choice === "accept" || o.choice === "reject")) return o.choice;
+      } catch (e2) {}
+      return null;
+    }
+    function write(choice) {
+      try { env.storage.setItem(KEY, JSON.stringify({ v: VERSION, choice: choice, date: new Date(env.now()).toISOString() })); } catch (e) {}
+    }
+
+    function purge() {
+      var host = env.hostname();
+      var names = env.cookieNames().filter(function (n) { return n.indexOf("_ga") === 0; });
+      var parts = host.split("."), domains = [""];
+      if (!/^\d+(\.\d+){3}$/.test(host) && parts.length > 1) {
+        for (var i = 0; i <= parts.length - 2; i++) domains.push("." + parts.slice(i).join("."), parts.slice(i).join("."));
+      }
+      names.forEach(function (n) {
+        domains.forEach(function (d) {
+          env.setCookie(n + "=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/" + (d ? "; domain=" + d : ""));
+        });
+      });
+    }
+
+    function loadGA() {
+      var id = env.gaId;
+      if (!id) return;
+      env.win["ga-disable-" + id] = false;
+      env.gtag("consent", "update", { analytics_storage: "granted" });
+      if (gaLoaded) { env.gtag("config", id); return; }
+      gaLoaded = true;
+      env.loadScript(GTAG_SRC + encodeURIComponent(id));
+      env.gtag("js", new Date(env.now()));
+      env.gtag("config", id);
+    }
+    function stopGA() {
+      if (env.gaId) env.win["ga-disable-" + env.gaId] = true;
+      if (gaLoaded) env.gtag("consent", "update", { analytics_storage: "denied" });
+      purge();
+    }
+
+    return {
+      state: state,
+      read: read,
+      init: function () {
+        state.choice = read();
+        if (state.choice === "accept") { loadGA(); return false; }
+        purge();                                   /* cookies from before the banner, or after a Reject */
+        return state.choice === null;              /* true: ask */
+      },
+      accept: function () { state.choice = "accept"; write("accept"); loadGA(); },
+      reject: function () { state.choice = "reject"; write("reject"); stopGA(); }
+    };
+  }
+
+  /* ---- browser glue ---- */
+  function boot() {
+    var me = document.currentScript;
+    var gaId = me ? (me.getAttribute("data-ga") || "") : "";
+    window.dataLayer = window.dataLayer || [];
+    if (typeof window.gtag !== "function") window.gtag = function () { window.dataLayer.push(arguments); };
+
+    var storage = { getItem: function () { return null }, setItem: function () {} };
+    try { if (window.localStorage) storage = window.localStorage; } catch (e) {}
+
+    var core = create({
+      gaId: gaId, win: window, storage: storage,
+      now: function () { return Date.now(); },
+      hostname: function () { return location.hostname; },
+      cookieNames: function () { return document.cookie ? document.cookie.split(";").map(function (c) { return c.split("=")[0].trim(); }) : []; },
+      setCookie: function (s) { document.cookie = s; },
+      gtag: function () { window.gtag.apply(window, arguments); },
+      loadScript: function (src) {
+        var s = document.createElement("script"); s.async = true; s.src = src; document.head.appendChild(s);
+      }
+    });
+
+    var banner = null, opener = null;
+    function style() {
+      if (document.getElementById("consent-style")) return;
+      var st = document.createElement("style"); st.id = "consent-style"; st.textContent = CSS; document.head.appendChild(st);
+    }
+    function pad() { document.body.style.paddingBottom = banner && !banner.hidden ? (banner.offsetHeight + 24) + "px" : ""; }
+    function show(fromUser) {
+      if (!banner) return;
+      if (fromUser) opener = document.activeElement;
+      banner.hidden = false; pad();
+      if (fromUser) { var t = banner.querySelector(".consent-title"); if (t) t.focus(); }
+    }
+    function hide() {
+      if (!banner) return;
+      banner.hidden = true; pad();
+      if (opener && opener.focus && document.contains(opener)) opener.focus();
+      opener = null;
+    }
+
+    function ready() {
+      style();
+      banner = document.getElementById("consent-banner");
+      if (core.init()) show(false);
+      document.addEventListener("click", function (ev) {
+        var el = ev.target && ev.target.closest ? ev.target.closest("[data-consent],[data-consent-open]") : null;
+        if (!el) return;
+        if (el.hasAttribute("data-consent-open")) { ev.preventDefault(); show(true); return; }
+        var v = el.getAttribute("data-consent");
+        if (v === "accept") core.accept(); else if (v === "reject") core.reject(); else return;
+        hide();
+      });
+      window.addEventListener("resize", pad);
+    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ready); else ready();
+  }
+
+  if (typeof window !== "undefined" && typeof document !== "undefined") boot();
+  else if (typeof module === "object" && module.exports) module.exports = { create: create, KEY: KEY, VERSION: VERSION };
+})();
