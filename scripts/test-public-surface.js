@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /* Fail when a file Firebase Hosting would upload contains owner-tool copy,
    or disallowed analytics/tracking code, or when /owner-ui.js would be part of
-   that upload. Require the approved GA4 gtag.js snippet on every uploaded HTML
-   page. No dependencies. Also run by hosting predeploy. */
+   that upload. Require the consent-gated GA4 setup (see GA4 note below) on every
+   uploaded HTML page. No dependencies. Also run by hosting predeploy. */
 const fs = require("fs");
 const path = require("path");
 
@@ -38,11 +38,26 @@ const MAILTO_WITH_ADDRESS = /mailto:\s*[^?\s"'<>]*@/i;
 const GMAIL_ADDRESS = /[A-Za-z0-9._%+-]+@(?:gmail|googlemail)\.com/i;
 const OBFUSCATED_ADDRESS = /[A-Za-z0-9._-]+(?:&#0*64;|&#x0*40;|&commat;)[A-Za-z0-9.-]+\.[a-z]{2,}/i;
 
-/* GA4 gtag.js (G-B32YHK02EX) is required on every uploaded HTML page.
-   The Firebase Analytics SDK and other GA/Firebase analytics APIs stay banned. */
+/* GA4 (G-B32YHK02EX) runs only after the visitor accepts (team-ops #145).
+   Every uploaded HTML page must carry, in this order: the Consent Mode v2
+   default-denied block, then the /consent.js tag that names the GA4 id and
+   loads gtag.js only after Accept. No page may load gtag.js or configure GA
+   itself. Every page also needs the banner markup, the footer "Cookie settings"
+   link and the footer wording that names the provider. consent.js must hold the
+   gtag.js loader inside loadGA() and never grant the ad signals. The Firebase
+   Analytics SDK and other GA/Firebase analytics APIs stay banned. */
 const GA4_ID = "G-B32YHK02EX";
-const GA4_SRC = "https://www.googletagmanager.com/gtag/js?id=" + GA4_ID;
-const GA4_CONFIG = "gtag('config', '" + GA4_ID + "')";
+const GA4_LOADER = "https://www.googletagmanager.com/gtag/js?id=";
+const CONSENT_DEFAULT = /gtag\('consent',\s*'default',\s*\{\s*'ad_storage':\s*'denied',\s*'analytics_storage':\s*'denied',\s*'ad_user_data':\s*'denied',\s*'ad_personalization':\s*'denied'\s*\}\s*\)/;
+const CONSENT_TAG = '<script src="/consent.js" data-ga="' + GA4_ID + '" defer></script>';
+const CONSENT_PAGE_NEEDLES = [
+  'id="consent-banner"',
+  'data-consent="accept"',
+  'data-consent="reject"',
+  "data-consent-open",
+  "Google Ireland Limited",
+  "Google LLC"
+];
 const ANALYTICS = [
   "firebase-analytics",
   "getAnalytics("
@@ -209,10 +224,39 @@ function main() {
     const tracker = findHit(text, ANALYTICS);
     if (tracker) problems.push(rel + " contains analytics code " + JSON.stringify(tracker) + " (only the approved GA4 gtag.js snippet is allowed; remove it)");
     if (ext === ".html") {
-      if (text.indexOf(GA4_SRC) === -1) problems.push(rel + " is missing the GA4 gtag.js snippet for " + GA4_ID);
-      if (text.indexOf(GA4_CONFIG) === -1) problems.push(rel + " is missing gtag config for " + GA4_ID);
+      if (text.indexOf("googletagmanager.com") !== -1) problems.push(rel + " loads googletagmanager.com directly; gtag.js must load only through /consent.js after Accept");
+      if (/gtag\(\s*['"]config['"]/.test(text) || /gtag\(\s*['"]js['"]/.test(text)) problems.push(rel + " configures GA itself; only /consent.js may do that, after Accept");
+      const def = CONSENT_DEFAULT.exec(text);
+      const tagAt = text.indexOf(CONSENT_TAG);
+      if (!def) problems.push(rel + " is missing the Consent Mode v2 default-denied block (all four signals denied)");
+      if (tagAt === -1) problems.push(rel + " is missing " + CONSENT_TAG);
+      if (def && tagAt !== -1 && def.index > tagAt) problems.push(rel + " sets the consent default after the consent.js tag; it must come first");
+      CONSENT_PAGE_NEEDLES.forEach(function (n) {
+        if (text.indexOf(n) === -1) problems.push(rel + " is missing consent markup: " + n);
+      });
     }
   });
+
+  const consentPath = path.join(root, "consent.js");
+  if (!fs.existsSync(consentPath)) {
+    problems.push("consent.js is missing");
+  } else {
+    const c = fs.readFileSync(consentPath, "utf8");
+    const fn = c.indexOf("function loadGA()");
+    const uses = c.split("GTAG_SRC");
+    /* the URL is held in GTAG_SRC (named once, defined once) and used once, inside loadGA() */
+    if (fn === -1 || c.split(GA4_LOADER).length !== 2 || uses.length !== 3 || c.indexOf("GTAG_SRC +") < fn) problems.push("consent.js must load gtag.js only inside loadGA()");
+    if (/(ad_storage|ad_user_data|ad_personalization)\s*:\s*["']granted["']/.test(c)) problems.push("consent.js grants an ad signal; only analytics_storage may be granted");
+    if (!/analytics_storage:\s*"granted"/.test(c)) problems.push("consent.js never grants analytics_storage");
+    if (/document\.cookie\s*=\s*[^;]*eo-consent/.test(c)) problems.push("consent.js must keep the choice in localStorage, not a cookie");
+    const bv = /var BANNER_VERSION = "([^"]+)"/.exec(c);
+    if (!bv) problems.push("consent.js must set BANNER_VERSION (the stored consent record names the banner text shown)");
+    else uploaded.filter(function (rel) { return path.extname(rel).toLowerCase() === ".html"; }).forEach(function (rel) {
+      const t = fs.readFileSync(path.join(root, rel), "utf8");
+      if (t.indexOf('data-banner-version="' + bv[1] + '"') === -1) problems.push(rel + " banner version does not match consent.js BANNER_VERSION " + bv[1]);
+    });
+    if (!/MAX_AGE_MS = 365 \* 24 \* 60 \* 60 \* 1000/.test(c)) problems.push("consent.js must ask again after 12 months (MAX_AGE_MS)");
+  }
 
   if (problems.length) {
     console.error("Public surface check failed.");
