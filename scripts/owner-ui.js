@@ -114,11 +114,14 @@
     let countersEnsured=false;
     const COUNTER_SLUG=/^[A-Za-z0-9_-]+$/;
     const COUNTER_RESERVED={ total:true, lastWrite:true };
+    /* Counted pages outside writing/ (debt clock, team-ops #143). Keep in step with pageSlugs() in scripts/check-counters.js. */
+    const COUNTER_PAGE_SLUGS=["debt-clock"];
     function counterSlugs(){
         const out=[];
         function add(s){ s=String(s||""); if(COUNTER_SLUG.test(s) && !COUNTER_RESERVED[s] && out.indexOf(s)<0) out.push(s); }
         (typeof writingIndex!=="undefined" && Array.isArray(writingIndex)?writingIndex:[]).forEach(function(e){ if(e) add(e.slug); });
         (typeof blog!=="undefined" && Array.isArray(blog)?blog:[]).forEach(function(p){ if(p) add(p.slug); });
+        COUNTER_PAGE_SLUGS.forEach(add);
         return out;
     }
     /* What to write, given the current counters/site data (null if the doc is missing). */

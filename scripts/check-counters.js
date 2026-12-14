@@ -7,7 +7,7 @@
 
    Reads the public Firestore document counters/site over REST, with no
    credentials and no sign-in (firestore.rules let anyone read it), and lists
-   every writing/*.html slug that has no field there. Visitors can only add 1 to
+   every writing/*.html slug (and the debt-clock page slug) that has no field there. Visitors can only add 1 to
    an existing field, so an article without one is not counted.
 
    - A missing field fails the check (exit 1), unless that slug is allowed with
@@ -32,6 +32,14 @@ function articleSlugs(root) {
   if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir).filter(function (f) { return /\.html$/.test(f); }).sort()
     .map(function (f) { return f.replace(/\.html$/, ""); });
+}
+
+/* Pages outside writing/ that also have a read counter field (team-ops #143).
+   The debt clock pages all count under one slug, "debt-clock" (data-slug in
+   debt-clock/*.html). Keep in step with COUNTER_PAGE_SLUGS in scripts/owner-ui.js
+   (scripts/test-counters.js checks they match). */
+function pageSlugs(root) {
+  return fs.existsSync(path.join(root, "debt-clock", "index.html")) ? ["debt-clock"] : [];
 }
 
 function projectConfig(root) {
@@ -99,9 +107,9 @@ async function main(argv, env) {
   let o;
   try { o = parseArgs(argv, env); }
   catch (e) { console.error("check-counters: " + e.message); return 2; }
-  const slugs = articleSlugs(o.root);
+  const slugs = articleSlugs(o.root).concat(pageSlugs(o.root));
   const bad = o.allow.filter(function (s) { return slugs.indexOf(s) === -1; });
-  if (bad.length) { console.error("check-counters: --allow-missing-counter names no writing/<slug>.html: " + bad.join(", ")); return 1; }
+  if (bad.length) { console.error("check-counters: --allow-missing-counter names no writing/<slug>.html or counted page: " + bad.join(", ")); return 1; }
   let url = o.url;
   if (!url) {
     const cfg = projectConfig(o.root);
@@ -138,4 +146,4 @@ async function main(argv, env) {
 }
 
 if (require.main === module) main(process.argv.slice(2), process.env).then(function (code) { process.exitCode = code; }); /* exitCode, not process.exit(): on Windows (Node 24) exiting with fetch sockets still closing trips a libuv assertion (0xC0000409) */
-module.exports = { articleSlugs: articleSlugs, projectConfig: projectConfig, counterUrl: counterUrl, missingCounters: missingCounters, parseArgs: parseArgs, readCounterFields: readCounterFields, main: main };
+module.exports = { articleSlugs: articleSlugs, pageSlugs: pageSlugs, projectConfig: projectConfig, counterUrl: counterUrl, missingCounters: missingCounters, parseArgs: parseArgs, readCounterFields: readCounterFields, main: main };

@@ -1,0 +1,250 @@
+#!/usr/bin/env node
+/* Build the debt clock pages (team-ops #143) from the pipeline's data files.
+
+     node scripts/build-debt-clock.js                  copy data + write pages
+     node scripts/build-debt-clock.js --data <dir>     take the data from <dir>
+     node scripts/build-debt-clock.js --check          write nothing; exit 1 if
+                                                       pages, data or sitemap are stale
+
+   Data: index.json plus one <slug>.json per country, schema 1.1.0
+   (scripts/debt-clock/schema/). Default source: scripts/debt-clock/samples
+   (Luku's files, PR #36) until the weekly pipeline (#144) writes its own.
+   The files are copied byte for byte to debt-clock/data/, which the browser reads.
+   Pages: debt-clock/index.html (hub) and debt-clock/<slug>/index.html. They hold
+   no figures: names, links and source names only; clock.js reads the numbers.
+   Consent markup comes from scripts/consent-snippets.js, the same component as
+   every other page. Not deployed (scripts/ is in hosting.ignore). */
+const fs = require("fs");
+const path = require("path");
+const S = require("./consent-snippets.js");
+const Core = require("../debt-clock/clock-core.js");
+
+const root = path.resolve(__dirname, "..");
+const SITE = "https://ellyokinyo.com";
+const OUT = path.join(root, "debt-clock");
+const esc = Core.esc;
+
+function args(argv) {
+  const o = { check: false, data: path.join(root, "scripts", "debt-clock", "samples") };
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === "--check") o.check = true;
+    else if (argv[i] === "--data") o.data = path.resolve(argv[++i] || "");
+    else throw new Error("unknown argument " + argv[i]);
+  }
+  return o;
+}
+
+function load(dir) {
+  const idx = JSON.parse(fs.readFileSync(path.join(dir, "index.json"), "utf8"));
+  if (idx.schema_version !== Core.SCHEMA) throw new Error("index.json schema_version is not " + Core.SCHEMA);
+  const countries = idx.countries.map(function (e) {
+    if (!/^[a-z]{2}$/.test(e.slug) || e.file !== e.slug + ".json") throw new Error("index.json: bad slug or file for " + e.name);
+    const raw = fs.readFileSync(path.join(dir, e.file), "utf8");
+    const data = JSON.parse(raw);
+    const errs = Core.validate(data);
+    if (errs.length) throw new Error(e.file + ": " + errs.join("; "));
+    if (data.country.slug !== e.slug) throw new Error(e.file + ": country.slug is " + data.country.slug);
+    return { entry: e, data: data, raw: raw, thin: (data.country.notes || []).length > 0 };
+  });
+  return { indexRaw: fs.readFileSync(path.join(dir, "index.json"), "utf8"), countries: countries };
+}
+
+function sources(countries) {
+  const seen = {}, out = [];
+  countries.forEach(function (c) {
+    Object.keys(c.data.variables).forEach(function (k) {
+      (c.data.variables[k].attribution || []).forEach(function (a) {
+        if (seen[a.text]) return;
+        seen[a.text] = 1;
+        out.push(a);
+      });
+    });
+    ["to_eur", "to_usd"].forEach(function (k) {
+      const r = c.data.fx[k];
+      if (r && r.value !== null && r.source_name && !seen[r.source_name]) { seen[r.source_name] = 1; out.push({ text: "Source: " + r.source_name + ".", url: r.source_url }); }
+    });
+  });
+  return out;
+}
+
+function links(countries, current, nojs) {
+  return '<nav class="country-links"' + (nojs ? " data-nojs" : "") + ' aria-label="All countries"><ul>' +
+    countries.map(function (c) {
+      const n = c.data.country.name;
+      return '<li><a href="/debt-clock/' + c.entry.slug + '/"' + (c.entry.slug === current ? ' aria-current="page"' : "") + ">" + esc(n) +
+        (c.thin ? ' <span class="thin-tag">(thinner data)</span>' : "") + "</a></li>";
+    }).join("") + "</ul></nav>";
+}
+
+function combobox(countries, current) {
+  const cur = countries.filter(function (c) { return c.entry.slug === current; })[0];
+  const name = cur ? cur.data.country.name : "";
+  return '<div class="cbx" hidden>' +
+    '<label class="ctl-label" for="cbx-input">Country</label>' +
+    '<div class="cbx-field"><input id="cbx-input" class="cbx-input" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cbx-list" autocomplete="off" spellcheck="false" placeholder="Type or choose a country" aria-describedby="cbx-help" value="' + esc(name) + '" data-current="' + esc(name) + '">' +
+    '<button type="button" class="cbx-toggle" tabindex="-1" aria-label="Show all countries" aria-controls="cbx-list" aria-expanded="false">▾</button></div>' +
+    '<span class="sr-only" id="cbx-help">Type to filter, use the arrow keys to move and Enter to open the country page.</span>' +
+    '<ul class="cbx-list" id="cbx-list" role="listbox" aria-label="Countries" hidden>' +
+    countries.map(function (c) {
+      const n = c.data.country.name, s = c.entry.slug;
+      return '<li role="option" id="cbx-opt-' + s + '" data-slug="' + s + '" data-name="' + esc(n) + '" data-href="/debt-clock/' + s + '/" aria-selected="' + (s === current) + '">' +
+        esc(n) + (c.thin ? ' <span class="thin-tag">(thinner data)</span>' : "") + "</li>";
+    }).join("") +
+    '</ul><p class="cbx-empty" hidden>No country matches.</p><p class="sr-only cbx-status" role="status" aria-live="polite"></p></div>';
+}
+
+const METHOD =
+  '<section class="prose" id="method" aria-labelledby="h-method">\n' +
+  '<h2 id="h-method">How the clock works</h2>\n' +
+  "<p>The clock moves between published figures. Each ticking number starts at the latest official figure and moves in a straight line toward the next official projection. The calculation runs in your browser, from a data file on this site. It is an estimate, not a live reading.</p>\n" +
+  "<p><strong>Per-person figures</strong> divide the total by the UN population. <strong>Yearly counters</strong> (deficit, interest, pension contributions) start at zero on 1 January and add up the projected annual total across the year so far. A negative yearly figure is shown as a surplus or as interest received, never with a minus sign. <strong>Not available</strong> means no reliable figure exists for that country in the sources used; the page never fills the gap with a guess. A figure that has gone about 18 months without a new official number stops moving and says so.</p>\n" +
+  "<p><strong>Currency.</strong> The default is each country’s national currency. EUR and USD use the European Central Bank reference rate, shown under the toggle with its date.</p>\n" +
+  "<p><strong>Motion.</strong> If your device asks for reduced motion, the clocks do not tick; use the button above to start or stop them at any time. Screen readers get a plain-text value for each clock.</p>\n" +
+  "<p><strong>Each card</strong> has an “About this figure” section with the definition, notes on scope and every input with its data request and retrieval date.</p>\n" +
+  "</section>";
+
+function sourcesSection(list) {
+  return '<section class="prose" id="sources" aria-labelledby="h-src">\n<h2 id="h-src">Sources</h2>\n<ul>' +
+    list.map(function (a) {
+      const u = /^https:\/\//.test(a.url || "") ? a.url : "";
+      return "<li>" + esc(a.text) + (u ? ' <a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(u) + "</a>" : "") + "</li>";
+    }).join("") + "</ul>\n<p>Code and data method: <a href=\"https://github.com/eokinyo/EllyOkinyo/tree/main/scripts/debt-clock\" target=\"_blank\" rel=\"noopener\">scripts/debt-clock in the site repository</a>.</p>\n</section>";
+}
+
+function page(o) {
+  return [
+    "<!DOCTYPE html>",
+    '<html lang="en">',
+    "<head>",
+    '<meta charset="UTF-8">',
+    '<meta name="viewport" content="width=device-width, initial-scale=1.0">',
+    S.HEAD,
+    "<title>" + esc(o.title) + " — Elly Okinyo</title>",
+    '<meta name="description" content="' + esc(o.desc) + '">',
+    '<link rel="canonical" href="' + SITE + o.url + '">',
+    '<meta property="og:site_name" content="Elly Okinyo">',
+    '<meta property="og:title" content="' + esc(o.title) + '">',
+    '<meta property="og:description" content="' + esc(o.desc) + '">',
+    '<meta property="og:type" content="website">',
+    '<meta property="og:url" content="' + SITE + o.url + '">',
+    '<meta property="og:image" content="' + SITE + '/og-image.jpg">',
+    '<meta name="twitter:card" content="summary_large_image">',
+    '<link rel="icon" href="/elly.jpg" type="image/jpeg">',
+    '<link rel="preconnect" href="https://fonts.googleapis.com">',
+    '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>',
+    '<link href="https://fonts.googleapis.com/css2?family=Inconsolata:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">',
+    '<link rel="stylesheet" href="/debt-clock/debt-clock.css">',
+    "</head>",
+    "<body>",
+    S.BANNER,
+    '<header class="top">',
+    '  <a class="site-name" href="/">Elly Okinyo</a>',
+    '  <a class="back" href="/">← Home</a>',
+    "</header>",
+    o.body,
+    '<footer class="foot">',
+    '  <a href="' + o.footLink[0] + '">' + o.footLink[1] + "</a>",
+    '  <span>© 2026 Elly Okinyo · <a href="/">ellyokinyo.com</a></span>',
+    "  " + S.FOOT_P,
+    "</footer>",
+    o.scripts,
+    '<script src="/counter.js" data-slug="debt-clock" defer></script>',
+    "</body>",
+    "</html>",
+    ""
+  ].join("\n");
+}
+
+const LEDE = "Public and private debt, country by country. The clocks move between published figures, so every number is an estimate and says where it comes from.";
+
+function hub(countries, src) {
+  return page({
+    title: "Debt clock", url: "/debt-clock/",
+    desc: "Public and private debt for " + countries.length + " countries, moving between official figures. Every number is an estimate with its date and source.",
+    footLink: ["#top", "← Back to top"],
+    body: '<main class="wrap" id="top">\n<p class="kicker">Debt clock</p>\n<h1>Debt clock</h1>\n<p class="lede">' + LEDE + "</p>\n" +
+      '<div class="controls">' + combobox(countries, "") + "</div>\n" +
+      '<h2 class="h-sub">All countries</h2>\n' + links(countries, "", false) + "\n" + METHOD + "\n" + sourcesSection(src) + "\n</main>",
+    scripts: '<script src="/debt-clock/combobox.js" defer></script>'
+  });
+}
+
+function countryPage(c, countries) {
+  const n = c.data.country.name, s = c.entry.slug;
+  return page({
+    title: n + " debt clock", url: "/debt-clock/" + s + "/",
+    desc: "Public and private debt for " + n + ", moving between official figures, with the deficit, interest and pension indicators. Every number is an estimate with its date and source.",
+    footLink: ["/debt-clock/", "← All countries"],
+    body: '<main class="wrap" id="top" data-country="' + s + '">\n' +
+      '<p class="kicker"><a href="/debt-clock/">Debt clock</a> · ' + esc(n) + "</p>\n<h1>" + esc(n) + " debt clock</h1>\n" +
+      '<p class="lede">' + LEDE + "</p>\n" +
+      '<div class="controls">\n' + combobox(countries, s) + "\n" + links(countries, s, true) + "\n" +
+      '<div id="controls" hidden><div class="ctl-row"><div><span class="ctl-label" id="lbl-cur">Currency</span>' +
+      '<ul class="pills" id="cur-pills" role="group" aria-labelledby="lbl-cur"></ul></div>' +
+      '<button type="button" class="btn" id="pause" aria-pressed="false">Pause ticking</button></div>' +
+      '<p class="rate-note" id="rate-note"></p></div>\n</div>\n' +
+      '<p class="sr-only" id="live" role="status" aria-live="polite"></p>\n' +
+      '<div class="thin-note" id="thin" hidden><span class="badge-status" style="margin-right:8px">Thinner data</span><span id="thin-text"></span></div>\n' +
+      '<noscript><p class="thin-note">The clocks need JavaScript: they are computed in your browser from the data file <a href="/debt-clock/data/' + s + '.json">/debt-clock/data/' + s + ".json</a>.</p></noscript>\n" +
+      '<section aria-labelledby="h-clocks"><h2 class="sr-only" id="h-clocks">Debt clocks</h2><div class="grid2 clocks" id="clocks"></div></section>\n' +
+      '<h2 class="h-sub" id="h-ind">Indicators</h2>\n<div class="grid2" id="indicators"></div>\n' +
+      '<p class="data-note" id="generated"></p>\n' + METHOD + "\n" + sourcesSection(sources([c])) + "\n</main>",
+    scripts: '<script src="/debt-clock/combobox.js" defer></script>\n<script src="/debt-clock/clock-core.js" defer></script>\n<script src="/debt-clock/clock.js" defer></script>'
+  });
+}
+
+function sitemapWith(xml, urls) {
+  let out = xml;
+  const eol = xml.indexOf("\r\n") !== -1 ? "\r\n" : "\n";
+  urls.forEach(function (u) {
+    if (out.indexOf("<loc>" + SITE + u + "</loc>") === -1) out = out.replace("</urlset>", ["  <url>", "    <loc>" + SITE + u + "</loc>", "  </url>", "</urlset>"].join(eol));
+  });
+  return out;
+}
+
+function plan(o) {
+  const d = load(o.data);
+  const files = {};
+  files["debt-clock/data/index.json"] = d.indexRaw;
+  d.countries.forEach(function (c) { files["debt-clock/data/" + c.entry.file] = c.raw; });
+  files["debt-clock/index.html"] = hub(d.countries, sources(d.countries));
+  d.countries.forEach(function (c) { files["debt-clock/" + c.entry.slug + "/index.html"] = countryPage(c, d.countries); });
+  const sm = path.join(root, "sitemap.xml");
+  files["sitemap.xml"] = sitemapWith(fs.readFileSync(sm, "utf8"), ["/debt-clock/"].concat(d.countries.map(function (c) { return "/debt-clock/" + c.entry.slug + "/"; })));
+  return files;
+}
+
+function main(argv) {
+  let o;
+  try { o = args(argv); } catch (e) { console.error("build-debt-clock: " + e.message); return 2; }
+  let files;
+  try { files = plan(o); } catch (e) { console.error("build-debt-clock: " + e.message); return 1; }
+  /* Line endings do not count: with core.autocrlf=true (Elly's Windows PC) git
+     may check the generated files out with CRLF. --check compares with CRLF
+     read as LF; a real write keeps the file's own line endings. */
+  function lf(t) { return t.replace(/\r\n/g, "\n"); }
+  function same(rel, want) {
+    const p = path.join(root, rel);
+    if (!fs.existsSync(p)) return false;
+    const have = fs.readFileSync(p, "utf8");
+    return o.check ? lf(have) === lf(want) : have === want;
+  }
+  const stale = Object.keys(files).filter(function (rel) { return !same(rel, files[rel]); });
+  if (o.check) {
+    if (stale.length) { console.error("Debt clock check failed. Stale or missing: " + stale.join(", ") + "\nRun node scripts/build-debt-clock.js"); return 1; }
+    console.log("Debt clock check passed. " + Object.keys(files).length + " files up to date.");
+    return 0;
+  }
+  stale.forEach(function (rel) {
+    const p = path.join(root, rel);
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    const before = fs.existsSync(p) ? fs.readFileSync(p, "utf8") : "";
+    const keepCrlf = before.indexOf("\r\n") !== -1 && files[rel].indexOf("\r\n") === -1;
+    fs.writeFileSync(p, keepCrlf ? files[rel].replace(/\n/g, "\r\n") : files[rel]);
+  });
+  console.log("Debt clock built. " + stale.length + " of " + Object.keys(files).length + " files written.");
+  return 0;
+}
+
+if (require.main === module) process.exitCode = main(process.argv.slice(2));
+module.exports = { plan: plan, load: load, main: main };
