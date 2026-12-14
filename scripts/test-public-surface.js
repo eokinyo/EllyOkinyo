@@ -225,6 +225,7 @@ function main() {
     if (tracker) problems.push(rel + " contains analytics code " + JSON.stringify(tracker) + " (only the approved GA4 gtag.js snippet is allowed; remove it)");
     if (ext === ".html") {
       if (text.indexOf("googletagmanager.com") !== -1) problems.push(rel + " loads googletagmanager.com directly; gtag.js must load only through /consent.js after Accept");
+      if (/google-analytics\.com/i.test(text)) problems.push(rel + " names google-analytics.com; GA must load only through /consent.js after Accept");
       if (/gtag\(\s*['"]config['"]/.test(text) || /gtag\(\s*['"]js['"]/.test(text)) problems.push(rel + " configures GA itself; only /consent.js may do that, after Accept");
       const def = CONSENT_DEFAULT.exec(text);
       const tagAt = text.indexOf(CONSENT_TAG);
@@ -234,6 +235,13 @@ function main() {
       CONSENT_PAGE_NEEDLES.forEach(function (n) {
         if (text.indexOf(n) === -1) problems.push(rel + " is missing consent markup: " + n);
       });
+    }
+    if (ext === ".js") {
+      if (/google-analytics\.com/i.test(text)) problems.push(rel + " names google-analytics.com; GA must load only through /consent.js after Accept");
+      if (rel !== "consent.js") {
+        if (text.indexOf("googletagmanager.com") !== -1) problems.push(rel + " loads googletagmanager.com; only /consent.js may do that, after Accept");
+        if (/gtag\(\s*['"]config['"]/.test(text) || /gtag\(\s*['"]js['"]/.test(text)) problems.push(rel + " configures GA; only /consent.js may do that, after Accept");
+      }
     }
   });
 

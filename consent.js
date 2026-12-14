@@ -19,8 +19,11 @@
      If storage is blocked, the choice lasts for the current page only.
    - Reject or withdrawal: consent update to denied, the _ga* cookies are
      deleted host-only and on the registrable domain (domain=ellyokinyo.com and
-     .ellyokinyo.com), path=/, and if GA had already loaded on this page the page
-     reloads so the loaded tag stops.
+     .ellyokinyo.com), on path=/ and on the current path and its parents, and if
+     GA had already loaded on this page the page reloads so the loaded tag stops.
+     Other open tabs hear the localStorage change and reload too when the stored
+     choice is no longer "accept" while GA runs in that tab. On page load, when no
+     valid choice is stored, old _ga* cookies are deleted.
    - Any element with data-consent-open (the footer "Cookie settings" link)
      reopens the banner.
    - The read counter (counter.js) is separate and untouched: it sets no cookie.
@@ -39,7 +42,8 @@
     "font-family:inherit;font-size:14px;line-height:1.6;hyphens:none;-webkit-hyphens:none;box-shadow:0 6px 24px rgba(0,0,0,.5)}" +
     ".consent-banner[hidden]{display:none}" +
     ".consent-banner .consent-title{margin:0 0 6px;color:#fbf1c7;font-weight:700;font-size:17px}" +
-    ".consent-banner .consent-title:focus{outline:none}" +
+    ".consent-banner .consent-title:focus:not(:focus-visible){outline:none}" +
+    ".consent-banner .consent-title:focus-visible{outline:2px solid #fabd2f;outline-offset:2px}" +
     ".consent-banner p{margin:0 0 14px}" +
     ".consent-banner .consent-facts{font-size:12.5px;color:#948676}" +
     ".consent-banner .consent-facts a{color:#b8bb26;text-decoration:underline;text-underline-offset:2px}" +
@@ -74,6 +78,19 @@
       try { env.storage.setItem(KEY, JSON.stringify({ choice: choice, timestamp: new Date(env.now()).toISOString(), bannerVersion: BANNER_VERSION })); } catch (e) {}
     }
 
+    /* "/", the current path, and every parent directory of it (with and without
+       a trailing slash), so a cookie set with a narrower path is deleted too. */
+    function paths() {
+      var p = env.pathname ? String(env.pathname() || "/") : "/", out = ["/"];
+      if (p.charAt(0) !== "/") p = "/" + p;
+      var segs = p.split("/").filter(function (x) { return x !== ""; });
+      for (var i = 1; i <= segs.length; i++) {
+        var dir = "/" + segs.slice(0, i).join("/");
+        if (out.indexOf(dir) === -1) out.push(dir);
+        if ((i < segs.length || /\/$/.test(p)) && out.indexOf(dir + "/") === -1) out.push(dir + "/");
+      }
+      return out;
+    }
     function purge() {
       var host = env.hostname();
       var names = env.cookieNames().filter(function (n) { return n.indexOf("_ga") === 0; });
@@ -81,9 +98,12 @@
       if (!/^\d+(\.\d+){3}$/.test(host) && parts.length > 1) {
         for (var i = 0; i <= parts.length - 2; i++) domains.push("." + parts.slice(i).join("."), parts.slice(i).join("."));
       }
+      var ps = paths();
       names.forEach(function (n) {
-        domains.forEach(function (d) {
-          env.setCookie(n + "=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/" + (d ? "; domain=" + d : ""));
+        ps.forEach(function (pth) {
+          domains.forEach(function (d) {
+            env.setCookie(n + "=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=" + pth + (d ? "; domain=" + d : ""));
+          });
         });
       });
     }
@@ -106,8 +126,22 @@
       if (gaLoaded) env.reload();                 /* withdrawal: stop the tag that already runs */
     }
 
+    /* Another tab changed localStorage. If GA runs in this tab and the stored
+       choice is no longer "accept" (Reject, cleared storage, expired or older
+       banner version), stop GA and reload so the loaded tag stops. */
+    function storageChanged(key) {
+      if (key !== null && key !== KEY) return false;
+      var now = read();
+      if (now === state.choice) return false;
+      state.choice = now;
+      if (gaLoaded && now !== "accept") { stopGA(); return true; }
+      if (now !== "accept") purge();
+      return false;
+    }
+
     return {
       state: state,
+      storageChanged: storageChanged,
       read: read,
       init: function () {
         state.choice = read();
@@ -134,6 +168,7 @@
       gaId: gaId, win: window, storage: storage,
       now: function () { return Date.now(); },
       hostname: function () { return location.hostname; },
+      pathname: function () { return location.pathname; },
       cookieNames: function () { return document.cookie ? document.cookie.split(";").map(function (c) { return c.split("=")[0].trim(); }) : []; },
       setCookie: function (s) { document.cookie = s; },
       gtag: function () { window.gtag.apply(window, arguments); },
@@ -175,6 +210,12 @@
         hide();
       });
       window.addEventListener("resize", pad);
+      window.addEventListener("storage", function (ev) {
+        if (!ev || (ev.key !== null && ev.key !== KEY)) return;
+        if (core.storageChanged(ev.key)) return;     /* reloading */
+        var c = core.read();
+        if (c === null) show(false); else if (banner) { banner.hidden = true; pad(); }
+      });
     }
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ready); else ready();
   }

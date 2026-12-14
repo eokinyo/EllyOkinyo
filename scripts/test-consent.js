@@ -32,6 +32,7 @@ function fakeEnv(opts) {
     win: {},
     now: function () { return Date.UTC(2026, 11, 11, 20, 0, 0); },
     hostname: function () { return opts.host || "www.ellyokinyo.com"; },
+    pathname: function () { return opts.path || "/"; },
     cookies: opts.cookies ? opts.cookies.slice() : [],
     cookieWrites: [],
     scripts: [],
@@ -161,6 +162,52 @@ check("withdrawal leaves no _ga cookie and reloads", m7.cookies.length === 0 && 
 check("banner markup and consent.js carry the same banner version", S.BANNER.indexOf('data-banner-version="' + C.BANNER_VERSION + '"') !== -1 && S.BANNER_VERSION === C.BANNER_VERSION);
 check("banner states provider, purpose, cookie names, lifetime and US transfer",
   ["Google Ireland Limited", "Measures which pages are opened", "_ga and _ga_B32YHK02EX", "valid for 2 years", "United States (Google LLC)", "Advertising: not used"].every(function (t) { return S.BANNER.indexOf(t) !== -1; }));
+
+
+/* 11. Rauta's follow-up review (#145, 11 Dec 21:55): parent paths, storage event across tabs, focus outline, no choice on load */
+function acceptedTab(opts) {
+  const en = fakeEnv(opts);
+  en.store[C.KEY] = stored("accept", "2026-12-10T00:00:00Z");
+  const cc = C.create(en); cc.init();
+  return [en, cc];
+}
+let p1 = fakeEnv({ path: "/writing/household-incomes-2026.html", cookies: ["_ga=1", "_ga_B32YHK02EX=1"] });
+C.create(p1).reject();
+const wp = p1.cookieWrites.filter(function (w) { return w.indexOf("_ga=;") === 0 && / path=\/writing$/.test(w) || /^_ga=; .*path=\/writing(;|$)/.test(w); });
+check("Reject on an article deletes _ga on the parent path /writing, host-only and on both domain variants",
+  wp.some(function (w) { return w.indexOf("domain=") === -1; }) && wp.some(function (w) { return /domain=www\.ellyokinyo\.com$/.test(w); }) && wp.some(function (w) { return /domain=\.ellyokinyo\.com$/.test(w); }), wp.join(" | "));
+check("Reject on an article still deletes on path=/", p1.cookieWrites.some(function (w) { return /^_ga=; .*path=\/(;|$)/.test(w); }));
+let p2 = fakeEnv({ path: "/a/b/c/", cookies: ["_ga=1"] }); C.create(p2).reject();
+const got = p2.cookieWrites.filter(function (w) { return w.indexOf("domain=") === -1; }).map(function (w) { return /path=([^;]*)/.exec(w)[1]; });
+check("deeper paths delete on every parent directory", ["/", "/a", "/a/", "/a/b", "/a/b/", "/a/b/c", "/a/b/c/"].every(function (x) { return got.indexOf(x) !== -1; }), got.join(" "));
+
+let [t1, tc1] = acceptedTab({ cookies: ["_ga=1", "_ga_B32YHK02EX=1"] });
+t1.store[C.KEY] = stored("reject", "2026-12-11T20:00:00Z");
+check("storage event: another tab rejects -> this tab stops GA and reloads", tc1.storageChanged(C.KEY) === true && t1.reloads === 1 && t1.cookies.length === 0 && t1.win["ga-disable-G-TEST"] === true);
+
+let [t2, tc2] = acceptedTab();
+check("storage event for another key is ignored", tc2.storageChanged("other") === false && t2.reloads === 0);
+let [t3, tc3] = acceptedTab();
+t3.store[C.KEY] = stored("accept", "2026-12-11T20:00:00Z");
+check("storage event that keeps accept does not reload", tc3.storageChanged(C.KEY) === false && t3.reloads === 0);
+let [t4, tc4] = acceptedTab({ cookies: ["_ga=1"] });
+delete t4.store[C.KEY];
+check("storage event: cleared storage while GA runs -> stop and reload", tc4.storageChanged(null) === true && t4.reloads === 1 && t4.cookies.length === 0);
+let t5 = fakeEnv({ cookies: ["_ga=1"] }); let tc5 = C.create(t5); tc5.init();   /* no choice, banner shown, no GA */
+t5.store[C.KEY] = stored("reject", "2026-12-11T20:00:00Z");
+check("storage event in a tab without GA does not reload", tc5.storageChanged(C.KEY) === false && t5.reloads === 0);
+t5.store[C.KEY] = stored("accept", "2026-12-11T20:00:00Z");
+tc5.storageChanged(C.KEY);
+check("storage event: another tab accepts -> this tab loads nothing by itself and does not reload", t5.scripts.length === 0 && t5.reloads === 0 && tc5.state.choice === "accept");
+
+const consentSrc = fs.readFileSync(path.join(__dirname, "..", "consent.js"), "utf8");
+check("the browser listens for the storage event", /window\.addEventListener\("storage"/.test(consentSrc));
+check("banner title has a visible :focus-visible outline in the site palette", /\.consent-title:focus-visible\{outline:2px solid #fabd2f;outline-offset:2px\}/.test(consentSrc) && !/\.consent-title:focus\{outline:none\}/.test(consentSrc));
+
+let n1 = fakeEnv({ cookies: ["_ga=old", "_ga_B32YHK02EX=old"] });
+check("page load with no stored choice deletes old _ga* cookies and asks", C.create(n1).init() === true && n1.cookies.length === 0 && n1.cookieWrites.some(function (w) { return /domain=\.ellyokinyo\.com/.test(w); }));
+let n2 = fakeEnv({ cookies: ["_ga=old"] }); n2.store[C.KEY] = stored("accept", "2025-12-01T00:00:00Z");
+check("page load with an expired stored choice deletes old _ga* cookies", C.create(n2).init() === true && n2.cookies.length === 0);
 
 if (failed) { console.error(failed + " failed"); process.exit(1); }
 console.log("All consent tests passed.");
