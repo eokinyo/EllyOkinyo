@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/eokinyo/team-ops/issues/143/debt_clock_index.schema.json",
+  "title": "Debt clock index",
+  "description": "List of the country files, so the page can build its country picker without hard-coded names.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_at",
+    "countries"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.1.0"
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "countries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "iso3",
+          "slug",
+          "name",
+          "file",
+          "available",
+          "currencies"
+        ],
+        "properties": {
+          "iso3": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "slug": {
+            "type": "string",
+            "pattern": "^[a-z]{2}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string",
+            "pattern": "^[a-z]{2}\\.json$"
+          },
+          "available": {
+            "type": "object",
+            "description": "true when the variable has data, false when it is an explicit gap.",
+            "additionalProperties": false,
+            "required": [
+              "public_debt",
+              "public_debt_pct_gdp",
+              "private_debt",
+              "deficit",
+              "net_interest",
+              "pension_contributions",
+              "pension_spending",
+              "population",
+              "old_age_dependency"
+            ],
+            "properties": {
+              "public_debt": {
+                "type": "boolean"
+              },
+              "public_debt_pct_gdp": {
+                "type": "boolean"
+              },
+              "private_debt": {
+                "type": "boolean"
+              },
+              "deficit": {
+                "type": "boolean"
+              },
+              "net_interest": {
+                "type": "boolean"
+              },
+              "pension_contributions": {
+                "type": "boolean"
+              },
+              "pension_spending": {
+                "type": "boolean"
+              },
+              "population": {
+                "type": "boolean"
+              },
+              "old_age_dependency": {
+                "type": "boolean"
+              }
+            }
+          },
+          "currencies": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "enum": [
+                "national",
+                "eur",
+                "usd"
+              ]
+            },
+            "description": "Currency toggle options for this country (Kenya: national only)."
+          }
+        }
+      }
+    }
+  }
+}
