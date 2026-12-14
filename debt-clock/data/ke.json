@@ -1,0 +1,686 @@
+{
+  "schema_version": "1.1.0",
+  "generated_at": "2026-12-11T19:56:08Z",
+  "country": {
+    "iso3": "KEN",
+    "iso2": "KE",
+    "slug": "ke",
+    "name": "Kenya",
+    "national_currency": "KES",
+    "notes": [
+      "Thinner data: public debt covers central government only, private debt comes from the annual IMF Global Debt Database, pension contributions and pension spending are not available, and there is no EUR or USD conversion because the ECB publishes no KES reference rate."
+    ]
+  },
+  "fx": {
+    "national_currency": "KES",
+    "options": [
+      "national"
+    ],
+    "to_eur": {
+      "value": null,
+      "null_reason": {
+        "code": "no_reference_rate",
+        "detail": "The ECB publishes no reference rate for KES (HTTP 404 at https://data-api.ecb.europa.eu/service/data/EXR/D.KES.EUR.SP00.A?lastNObservations=1&format=csvdata on 2026-12-11), so Kenya has no EUR or USD conversion in v1."
+      }
+    },
+    "to_usd": {
+      "value": null,
+      "null_reason": {
+        "code": "no_reference_rate",
+        "detail": "The ECB publishes no reference rate for KES (HTTP 404 at https://data-api.ecb.europa.eu/service/data/EXR/D.KES.EUR.SP00.A?lastNObservations=1&format=csvdata on 2026-12-11), so Kenya has no EUR or USD conversion in v1."
+      }
+    }
+  },
+  "variables": {
+    "public_debt": {
+      "id": "public_debt",
+      "label": "Public debt",
+      "definition": "General government gross debt: all liabilities that require payment of interest or principal (IMF World Economic Outlook definition, which follows the national general government coverage; Kenya is central government only). Shown in national currency. Per person uses the UN mid-year population.",
+      "attribution": [
+        {
+          "source_name": "International Monetary Fund",
+          "text": "Source: International Monetary Fund, World Economic Outlook, October 2026.",
+          "url": "https://www.imf.org/en/Publications/WEO"
+        },
+        {
+          "source_name": "United Nations Population Division",
+          "text": "Source: United Nations, Department of Economic and Social Affairs, Population Division, World Population Prospects 2024.",
+          "url": "https://population.un.org/wpp/"
+        }
+      ],
+      "warnings": [
+        {
+          "code": "central_government_only",
+          "detail": "Kenya's IMF general government debt series covers central government only."
+        },
+        {
+          "code": "population_period_mismatch",
+          "detail": "Debt is a year-end stock; population is the UN estimate for 1 July of the same year."
+        }
+      ],
+      "data": {
+        "currency": "KES",
+        "per_person": {
+          "unit": "KES per person",
+          "t0": {
+            "value": 217745.39926064736,
+            "period": "2025",
+            "period_end": "2025-12-31",
+            "anchor": "2026-01-01T00:00:00Z",
+            "status": "actual",
+            "input_ids": [
+              "debt_2025",
+              "population_2025"
+            ],
+            "formula": "debt / population"
+          },
+          "t1": {
+            "value": 243037.92474546362,
+            "period": "2026",
+            "period_end": "2026-12-31",
+            "anchor": "2027-01-01T00:00:00Z",
+            "status": "projection",
+            "input_ids": [
+              "debt_2026",
+              "population_2026"
+            ],
+            "formula": "debt / population",
+            "basis": "official_projection"
+          },
+          "rate_per_second": {
+            "value": 0.0008020207218675881,
+            "unit": "KES per person per second",
+            "basis": "linear_interpolation"
+          }
+        },
+        "total": {
+          "unit": "KES",
+          "t0": {
+            "value": 12527435441000.0,
+            "period": "2025",
+            "period_end": "2025-12-31",
+            "anchor": "2026-01-01T00:00:00Z",
+            "status": "actual",
+            "input_ids": [
+              "debt_2025"
+            ]
+          },
+          "t1": {
+            "value": 14250871887000.0,
+            "period": "2026",
+            "period_end": "2026-12-31",
+            "anchor": "2027-01-01T00:00:00Z",
+            "status": "projection",
+            "input_ids": [
+              "debt_2026"
+            ],
+            "basis": "official_projection"
+          },
+          "rate_per_second": {
+            "value": 54649.811199898526,
+            "unit": "KES per second",
+            "basis": "linear_interpolation"
+          }
+        },
+        "inputs": [
+          {
+            "id": "debt_2025",
+            "label": "General government gross debt, national currency, 2025",
+            "value": 12527435441000.0,
+            "unit": "KES",
+            "period": "2025",
+            "status": "actual",
+            "source_name": "IMF World Economic Outlook",
+            "source_url": "https://api.imf.org/external/sdmx/2.1/data/IMF.RES,WEO/KEN.GGXWDG.A?startPeriod=2025&endPeriod=2025",
+            "series_code": "GGXWDG",
+            "vintage": "World Economic Outlook (October 2026); IMF.RES:WEO(9.0.0); published 2026-10-13",
+            "retrieved_at": "2026-12-11T19:55:49Z"
+          },
+          {
+            "id": "population_2025",
+            "label": "Population on 1 July 2025",
+            "value": 57532492.0,
+            "unit": "persons",
+            "period": "2025",
+            "status": "projection",
+            "source_name": "UN World Population Prospects 2024 (open bulk file)",
+            "source_url": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_Demographic_Indicators_Medium.csv.gz",
+            "series_code": "TPopulation1July (Variant Medium)",
+            "vintage": "UN WPP 2024 revision, file dated 13 Dec 2024",
+            "retrieved_at": "2026-12-11T19:56:08Z",
+            "derivation": "Published in thousands; multiplied by 1000"
+          },
+          {
+            "id": "debt_2026",
+            "label": "General government gross debt, national currency, 2026",
+            "value": 14250871887000.0,
+            "unit": "KES",
+            "period": "2026",
+            "status": "projection",
+            "source_name": "IMF World Economic Outlook",
+            "source_url": "https://api.imf.org/external/sdmx/2.1/data/IMF.RES,WEO/KEN.GGXWDG.A?startPeriod=2026&endPeriod=2026",
+            "series_code": "GGXWDG",
+            "vintage": "World Economic Outlook (October 2026); IMF.RES:WEO(9.0.0); published 2026-10-13",
+            "retrieved_at": "2026-12-11T19:55:49Z"
+          },
+          {
+            "id": "population_2026",
+            "label": "Population on 1 July 2026",
+            "value": 58636412.0,
+            "unit": "persons",
+            "period": "2026",
+            "status": "projection",
+            "source_name": "UN World Population Prospects 2024 (open bulk file)",
+            "source_url": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_Demographic_Indicators_Medium.csv.gz",
+            "series_code": "TPopulation1July (Variant Medium)",
+            "vintage": "UN WPP 2024 revision, file dated 13 Dec 2024",
+            "retrieved_at": "2026-12-11T19:56:08Z",
+            "derivation": "Published in thousands; multiplied by 1000"
+          }
+        ]
+      },
+      "frequency": "annual"
+    },
+    "public_debt_pct_gdp": {
+      "id": "public_debt_pct_gdp",
+      "label": "Public debt, share of GDP",
+      "definition": "General government gross debt as a share of gross domestic product (IMF World Economic Outlook, indicator GGXWDG_NGDP). Static annual value with the IMF projection beside it.",
+      "attribution": [
+        {
+          "source_name": "International Monetary Fund",
+          "text": "Source: International Monetary Fund, World Economic Outlook, October 2026.",
+          "url": "https://www.imf.org/en/Publications/WEO"
+        }
+      ],
+      "warnings": [
+        {
+          "code": "central_government_only",
+          "detail": "Kenya's IMF general government debt series covers central government only."
+        }
+      ],
+      "data": {
+        "unit": "percent of GDP",
+        "series": {
+          "unit": "percent of GDP",
+          "t0": {
+            "value": 71.269491,
+            "period": "2025",
+            "period_end": "2025-12-31",
+            "anchor": "2026-01-01T00:00:00Z",
+            "status": "actual",
+            "input_ids": [
+              "debt_pct_gdp_2025"
+            ]
+          },
+          "t1": {
+            "value": 72.912935,
+            "period": "2026",
+            "period_end": "2026-12-31",
+            "anchor": "2027-01-01T00:00:00Z",
+            "status": "projection",
+            "input_ids": [
+              "debt_pct_gdp_2026"
+            ],
+            "basis": "official_projection"
+          },
+          "rate_per_second": {
+            "value": null,
+            "null_reason": {
+              "code": "static_by_design",
+              "detail": "A ratio is shown as a static annual value; it does not tick."
+            }
+          }
+        },
+        "inputs": [
+          {
+            "id": "debt_pct_gdp_2025",
+            "label": "General government gross debt, percent of GDP, 2025",
+            "value": 71.269491,
+            "unit": "percent of GDP",
+            "period": "2025",
+            "status": "actual",
+            "source_name": "IMF World Economic Outlook",
+            "source_url": "https://api.imf.org/external/sdmx/2.1/data/IMF.RES,WEO/KEN.GGXWDG_NGDP.A?startPeriod=2025&endPeriod=2025",
+            "series_code": "GGXWDG_NGDP",
+            "vintage": "World Economic Outlook (October 2026); IMF.RES:WEO(9.0.0); published 2026-10-13",
+            "retrieved_at": "2026-12-11T19:55:49Z"
+          },
+          {
+            "id": "debt_pct_gdp_2026",
+            "label": "General government gross debt, percent of GDP, 2026",
+            "value": 72.912935,
+            "unit": "percent of GDP",
+            "period": "2026",
+            "status": "projection",
+            "source_name": "IMF World Economic Outlook",
+            "source_url": "https://api.imf.org/external/sdmx/2.1/data/IMF.RES,WEO/KEN.GGXWDG_NGDP.A?startPeriod=2026&endPeriod=2026",
+            "series_code": "GGXWDG_NGDP",
+            "vintage": "World Economic Outlook (October 2026); IMF.RES:WEO(9.0.0); published 2026-10-13",
+            "retrieved_at": "2026-12-11T19:55:49Z"
+          }
+        ]
+      },
+      "frequency": "annual"
+    },
+    "private_debt": {
+      "id": "private_debt",
+      "label": "Private debt",
+      "definition": "Outstanding debt of households and non-financial companies, in national currency. Where the Bank for International Settlements covers the country: BIS total credit to the private non-financial sector from all sectors, market value, quarterly; it continues at the pace of the last four quarters (an Estimate). Otherwise (Kenya): IMF Global Debt Database private sector debt (loans and debt securities) as a share of GDP times GDP in national currency, annual, static.",
+      "attribution": [
+        {
+          "source_name": "International Monetary Fund",
+          "text": "Source: International Monetary Fund, Global Debt Database.",
+          "url": "https://www.imf.org/en/Topics/fiscal-policy/Global-Debt-Database"
+        },
+        {
+          "source_name": "United Nations Population Division",
+          "text": "Source: United Nations, Department of Economic and Social Affairs, Population Division, World Population Prospects 2024.",
+          "url": "https://population.un.org/wpp/"
+        }
+      ],
+      "warnings": [
+        {
+          "code": "annual_series",
+          "detail": "Annual series from the IMF Global Debt Database; the latest year is older than the BIS quarterly series used elsewhere. Total private sector only, shown static."
+        },
+        {
+          "code": "population_period_mismatch",
+          "detail": "Debt is a stock at the end of the period; population is the UN estimate for 1 July of the same year."
+        }
+      ],
+      "data": {
+        "currency": "KES",
+        "per_person": {
+          "unit": "KES per person",
+          "t0": {
+            "value": 84067.03934223842,
+            "period": "2023",
+            "period_end": "2023-12-31",
+            "anchor": "2024-01-01T00:00:00Z",
+            "status": "actual",
+            "input_ids": [
+              "private_debt_pct_gdp_2023",
+              "gdp_2023",
+              "population_2023"
+            ],
+            "formula": "private_debt_pct_gdp / 100 * gdp / population"
+          },
+          "t1": {
+            "value": null,
+            "null_reason": {
+              "code": "no_official_projection",
+              "detail": "No official projection: neither the BIS nor the IMF Global Debt Database publishes one, so this figure is shown as of its date and does not tick."
+            }
+          },
+          "rate_per_second": {
+            "value": null,
+            "null_reason": {
+              "code": "no_official_projection",
+              "detail": "No official projection: neither the BIS nor the IMF Global Debt Database publishes one, so this figure is shown as of its date and does not tick."
+            }
+          }
+        },
+        "total": {
+          "unit": "KES",
+          "t0": {
+            "value": 4652186142361.25,
+            "period": "2023",
+            "period_end": "2023-12-31",
+            "anchor": "2024-01-01T00:00:00Z",
+            "status": "actual",
+            "input_ids": [
+              "private_debt_pct_gdp_2023",
+              "gdp_2023"
+            ],
+            "formula": "private_debt_pct_gdp / 100 * gdp"
+          },
+          "t1": {
+            "value": null,
+            "null_reason": {
+              "code": "no_official_projection",
+              "detail": "No official projection: neither the BIS nor the IMF Global Debt Database publishes one, so this figure is shown as of its date and does not tick."
+            }
+          },
+          "rate_per_second": {
+            "value": null,
+            "null_reason": {
+              "code": "no_official_projection",
+              "detail": "No official projection: neither the BIS nor the IMF Global Debt Database publishes one, so this figure is shown as of its date and does not tick."
+            }
+          }
+        },
+        "inputs": [
+          {
+            "id": "private_debt_pct_gdp_2023",
+            "label": "Private debt, loans and debt securities, percent of GDP, 2023",
+            "value": 30.791225,
+            "unit": "percent of GDP",
+            "period": "2023",
+            "status": "actual",
+            "source_name": "IMF Global Debt Database",
+            "source_url": "https://api.imf.org/external/sdmx/2.1/data/IMF.FAD,GDD/KEN.F3T4_PS_POGDP_PT+B1GQ_V_XDC.A?startPeriod=2015",
+            "series_code": "F3T4_PS_POGDP_PT",
+            "vintage": "IMF Global Debt Database (IMF.FAD,GDD), retrieved 2026-12-11",
+            "retrieved_at": "2026-12-11T19:55:59Z"
+          },
+          {
+            "id": "gdp_2023",
+            "label": "GDP, current prices, national currency, 2023",
+            "value": 15108805000000.0,
+            "unit": "KES",
+            "period": "2023",
+            "status": "actual",
+            "source_name": "IMF Global Debt Database",
+            "source_url": "https://api.imf.org/external/sdmx/2.1/data/IMF.FAD,GDD/KEN.F3T4_PS_POGDP_PT+B1GQ_V_XDC.A?startPeriod=2015",
+            "series_code": "B1GQ_V_XDC",
+            "vintage": "IMF Global Debt Database (IMF.FAD,GDD), retrieved 2026-12-11",
+            "retrieved_at": "2026-12-11T19:55:59Z"
+          },
+          {
+            "id": "population_2023",
+            "label": "Population on 1 July 2023",
+            "value": 55339003.0,
+            "unit": "persons",
+            "period": "2023",
+            "status": "actual",
+            "source_name": "UN World Population Prospects 2024 (open bulk file)",
+            "source_url": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_Demographic_Indicators_Medium.csv.gz",
+            "series_code": "TPopulation1July (Variant Medium)",
+            "vintage": "UN WPP 2024 revision, file dated 13 Dec 2024",
+            "retrieved_at": "2026-12-11T19:56:08Z",
+            "derivation": "Published in thousands; multiplied by 1000"
+          }
+        ]
+      },
+      "frequency": "annual"
+    },
+    "deficit": {
+      "id": "deficit",
+      "label": "Government deficit this year",
+      "definition": "General government deficit for the current calendar year: minus net lending/borrowing (IMF World Economic Outlook, GGXCNL), in national currency. A negative value is a surplus. The counter starts at zero on 1 January 00:00 UTC and grows linearly to the full year figure.",
+      "attribution": [
+        {
+          "source_name": "International Monetary Fund",
+          "text": "Source: International Monetary Fund, World Economic Outlook, October 2026.",
+          "url": "https://www.imf.org/en/Publications/WEO"
+        }
+      ],
+      "warnings": [
+        {
+          "code": "surplus_is_negative",
+          "detail": "The value is minus net lending/borrowing, so a negative value is a surplus (the counter then runs backwards)."
+        },
+        {
+          "code": "central_government_only",
+          "detail": "Kenya's IMF general government series covers central government only."
+        }
+      ],
+      "data": {
+        "currency": "KES",
+        "counter_year": 2026,
+        "total": {
+          "unit": "KES",
+          "t0": {
+            "value": 0,
+            "period": "2026",
+            "anchor": "2026-01-01T00:00:00Z",
+            "status": "counter_start"
+          },
+          "t1": {
+            "value": 1288716061000.0,
+            "period": "2026",
+            "period_end": "2026-12-31",
+            "anchor": "2027-01-01T00:00:00Z",
+            "status": "projection",
+            "input_ids": [
+              "net_lending_2026"
+            ],
+            "formula": "-net_lending",
+            "basis": "official_projection"
+          },
+          "rate_per_second": {
+            "value": 40864.918220446474,
+            "unit": "KES per second",
+            "basis": "linear_to_full_year_figure"
+          }
+        },
+        "inputs": [
+          {
+            "id": "net_lending_2026",
+            "label": "General government net lending (+) / borrowing (-), national currency, 2026",
+            "value": -1288716061000.0,
+            "unit": "KES",
+            "period": "2026",
+            "status": "projection",
+            "source_name": "IMF World Economic Outlook",
+            "source_url": "https://api.imf.org/external/sdmx/2.1/data/IMF.RES,WEO/KEN.GGXCNL.A?startPeriod=2026&endPeriod=2026",
+            "series_code": "GGXCNL",
+            "vintage": "World Economic Outlook (October 2026); IMF.RES:WEO(9.0.0); published 2026-10-13",
+            "retrieved_at": "2026-12-11T19:55:49Z"
+          }
+        ]
+      },
+      "frequency": "annual"
+    },
+    "net_interest": {
+      "id": "net_interest",
+      "label": "Interest paid on public debt this year (net)",
+      "definition": "Interest paid on public debt for the current calendar year, net of interest received: primary net lending/borrowing minus net lending/borrowing (IMF World Economic Outlook, GGXONLB minus GGXCNL), in national currency. A negative value means net interest received. The counter starts at zero on 1 January 00:00 UTC and grows linearly to the full year figure.",
+      "attribution": [
+        {
+          "source_name": "International Monetary Fund",
+          "text": "Source: International Monetary Fund, World Economic Outlook, October 2026.",
+          "url": "https://www.imf.org/en/Publications/WEO"
+        }
+      ],
+      "warnings": [
+        {
+          "code": "net_interest_net_of_receipts",
+          "detail": "Net of interest received: the IMF series gives interest paid minus interest received. A negative value means the government receives more interest than it pays."
+        },
+        {
+          "code": "central_government_only",
+          "detail": "Kenya's IMF general government series covers central government only."
+        }
+      ],
+      "data": {
+        "currency": "KES",
+        "counter_year": 2026,
+        "total": {
+          "unit": "KES",
+          "t0": {
+            "value": 0,
+            "period": "2026",
+            "anchor": "2026-01-01T00:00:00Z",
+            "status": "counter_start"
+          },
+          "t1": {
+            "value": 1099214306000.0,
+            "period": "2026",
+            "period_end": "2026-12-31",
+            "anchor": "2027-01-01T00:00:00Z",
+            "status": "projection",
+            "input_ids": [
+              "primary_balance_2026",
+              "net_lending_2026"
+            ],
+            "formula": "primary_balance - net_lending",
+            "basis": "official_projection"
+          },
+          "rate_per_second": {
+            "value": 34855.85698883815,
+            "unit": "KES per second",
+            "basis": "linear_to_full_year_figure"
+          }
+        },
+        "inputs": [
+          {
+            "id": "primary_balance_2026",
+            "label": "General government primary net lending (+) / borrowing (-), national currency, 2026",
+            "value": -189501755000.0,
+            "unit": "KES",
+            "period": "2026",
+            "status": "projection",
+            "source_name": "IMF World Economic Outlook",
+            "source_url": "https://api.imf.org/external/sdmx/2.1/data/IMF.RES,WEO/KEN.GGXONLB.A?startPeriod=2026&endPeriod=2026",
+            "series_code": "GGXONLB",
+            "vintage": "World Economic Outlook (October 2026); IMF.RES:WEO(9.0.0); published 2026-10-13",
+            "retrieved_at": "2026-12-11T19:55:49Z"
+          },
+          {
+            "id": "net_lending_2026",
+            "label": "General government net lending (+) / borrowing (-), national currency, 2026",
+            "value": -1288716061000.0,
+            "unit": "KES",
+            "period": "2026",
+            "status": "projection",
+            "source_name": "IMF World Economic Outlook",
+            "source_url": "https://api.imf.org/external/sdmx/2.1/data/IMF.RES,WEO/KEN.GGXCNL.A?startPeriod=2026&endPeriod=2026",
+            "series_code": "GGXCNL",
+            "vintage": "World Economic Outlook (October 2026); IMF.RES:WEO(9.0.0); published 2026-10-13",
+            "retrieved_at": "2026-12-11T19:55:49Z"
+          }
+        ]
+      },
+      "frequency": "annual"
+    },
+    "pension_contributions": {
+      "id": "pension_contributions",
+      "label": "Pension contributions this year",
+      "definition": "Pension contributions for the current calendar year, in national currency. Only Finland (ETK, total premium income of the earnings-related pension scheme) and the United States (SSA, OASDI payroll tax) have a verified series. The last published year is carried forward unchanged. Not comparable across countries.",
+      "attribution": [
+        {
+          "source_name": "Finnish Centre for Pensions (ETK)",
+          "text": "Source: Finnish Centre for Pensions (ETK), financing of earnings-related pensions.",
+          "url": "https://www.etk.fi/en/"
+        },
+        {
+          "source_name": "US Social Security Administration",
+          "text": "Source: US Social Security Administration, Office of the Chief Actuary.",
+          "url": "https://www.ssa.gov/oact/STATS/"
+        }
+      ],
+      "warnings": [],
+      "data": {
+        "value": null,
+        "null_reason": {
+          "code": "not_published_by_source",
+          "detail": "No pension-only contribution series has been verified for this country (only Finland and the United States have one)."
+        }
+      },
+      "frequency": "annual"
+    },
+    "pension_spending": {
+      "id": "pension_spending",
+      "label": "Public pension spending, share of GDP",
+      "definition": "Public spending on old age as a share of GDP. EU countries and Norway: Eurostat COFOG function 10.2 old age, general government. United Kingdom, United States, Japan: OECD Social Expenditure database, public old age programmes. The two sources differ in scope and are not comparable.",
+      "attribution": [
+        {
+          "source_name": "Eurostat",
+          "text": "Source: Eurostat, government expenditure by function (COFOG), gov_10a_exp.",
+          "url": "https://ec.europa.eu/eurostat/databrowser/view/gov_10a_exp/default/table"
+        },
+        {
+          "source_name": "OECD",
+          "text": "Source: OECD, Social Expenditure database (SOCX).",
+          "url": "https://data-explorer.oecd.org/"
+        }
+      ],
+      "warnings": [],
+      "data": {
+        "value": null,
+        "null_reason": {
+          "code": "country_not_covered",
+          "detail": "Neither Eurostat (COFOG old age) nor the OECD Social Expenditure database has this figure for Kenya."
+        }
+      },
+      "frequency": "annual"
+    },
+    "population": {
+      "id": "population",
+      "label": "Population",
+      "definition": "Total population on 1 July, UN World Population Prospects, medium variant.",
+      "attribution": [
+        {
+          "source_name": "United Nations Population Division",
+          "text": "Source: United Nations, Department of Economic and Social Affairs, Population Division, World Population Prospects 2024.",
+          "url": "https://population.un.org/wpp/"
+        }
+      ],
+      "warnings": [],
+      "data": {
+        "unit": "persons",
+        "latest": {
+          "value": 58636412.0,
+          "period": "2026",
+          "period_end": "2026-12-31",
+          "anchor": "2027-01-01T00:00:00Z",
+          "status": "projection",
+          "input_ids": [
+            "population_2026"
+          ]
+        },
+        "inputs": [
+          {
+            "id": "population_2026",
+            "label": "Population on 1 July 2026",
+            "value": 58636412.0,
+            "unit": "persons",
+            "period": "2026",
+            "status": "projection",
+            "source_name": "UN World Population Prospects 2024 (open bulk file)",
+            "source_url": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_Demographic_Indicators_Medium.csv.gz",
+            "series_code": "TPopulation1July (Variant Medium)",
+            "vintage": "UN WPP 2024 revision, file dated 13 Dec 2024",
+            "retrieved_at": "2026-12-11T19:56:08Z",
+            "derivation": "Published in thousands; multiplied by 1000"
+          }
+        ]
+      },
+      "frequency": "annual"
+    },
+    "old_age_dependency": {
+      "id": "old_age_dependency",
+      "label": "Old-age dependency ratio",
+      "definition": "Old-age dependency ratio: people aged 65 and over per 100 people aged 15 to 64, UN World Population Prospects, medium variant.",
+      "attribution": [
+        {
+          "source_name": "United Nations Population Division",
+          "text": "Source: United Nations, Department of Economic and Social Affairs, Population Division, World Population Prospects 2024.",
+          "url": "https://population.un.org/wpp/"
+        }
+      ],
+      "warnings": [],
+      "data": {
+        "unit": "old-age population per 100 aged 15-64",
+        "latest": {
+          "value": 5.039613318249022,
+          "period": "2026",
+          "period_end": "2026-12-31",
+          "anchor": "2027-01-01T00:00:00Z",
+          "status": "projection",
+          "input_ids": [
+            "oadr_2026"
+          ]
+        },
+        "inputs": [
+          {
+            "id": "oadr_2026",
+            "label": "Old-age dependency ratio, 2026",
+            "value": 5.039613318249022,
+            "unit": "old-age population per 100 aged 15-64",
+            "period": "2026",
+            "status": "projection",
+            "source_name": "UN World Population Prospects 2024 (open bulk file)",
+            "source_url": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "series_code": "PopTotal by AgeGrpStart (Variant Medium)",
+            "vintage": "UN WPP 2024 revision",
+            "retrieved_at": "2026-12-11T19:56:08Z",
+            "derivation": "100 x population aged 65+ / population aged 15-64, from the 5-year age groups"
+          }
+        ]
+      },
+      "frequency": "annual"
+    }
+  }
+}

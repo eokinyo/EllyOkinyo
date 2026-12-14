@@ -100,6 +100,8 @@ const fsApi = { FieldPath: FieldPath, Timestamp: Timestamp };
     });
   }
   const slugs = fs.readdirSync(path.join(root, "writing")).filter(function (f) { return /\.html$/.test(f); }).map(function (f) { return f.replace(/\.html$/, ""); });
+  /* counted pages outside writing/ (the debt clock, team-ops #143) need a field too */
+  require("./check-counters.js").pageSlugs(root).forEach(function (sl) { slugs.push(sl); });
   const all = {}; slugs.forEach(function (sl) { all[sl] = { integerValue: "1" }; }); all.total = { integerValue: "6" };
   const some = Object.assign({}, all); delete some["food-after-oil-2026"];
 
