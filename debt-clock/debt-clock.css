@@ -30,8 +30,6 @@ h1{font-size:clamp(26px,4.2vw,34px);line-height:1.2;font-weight:800;color:var(--
 .btn{border:1px solid var(--line);background:transparent;color:var(--cream);border-radius:12px;padding:9px 16px;
     font-family:inherit;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;line-height:1.2}
 .btn:hover{border-color:var(--orange);color:#fff}
-    border-radius:10px;padding:10px 12px;font-family:inherit;font-size:14px}
-.draft-note{margin:-6px 0 18px;color:var(--muted);font-size:13px}
 .card-title{color:var(--cream);font-weight:700;font-size:17px}
 .nav-item{display:flex;align-items:center;gap:10px;padding:9px 14px;border-radius:999px;border:1px solid transparent;
     background:none;color:var(--text);font-family:inherit;font-size:15px;cursor:pointer;white-space:nowrap;text-align:left;

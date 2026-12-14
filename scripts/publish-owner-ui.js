@@ -12,7 +12,8 @@
      node scripts/publish-owner-ui.js --self-test
      node scripts/publish-owner-ui.js
 
-   No npm dependencies. Hosting predeploy runs this without flags. */
+   No npm dependencies. Hosting predeploy runs this without flags. It skips
+   preview channel deploys (see skipReason) and when PUBLISH_OWNER_UI_SKIP=1. */
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -309,10 +310,56 @@ function selfTest() {
   console.log("publish self-test passed.");
 }
 
+/* Preview channel deploys (firebase hosting:channel:deploy) must not write
+   production Firestore private/ownerUi. firebase-tools gives predeploy scripts
+   no channel variable (checked in firebase-tools 15.39.0), so the deploy is
+   recognised by the command line of this process and its parents, or by
+   PUBLISH_OWNER_UI_SKIP=1. A live deploy (firebase deploy) still publishes. */
+function commandLineOf(pid) {
+  try {
+    if (process.platform !== "win32") return fs.readFileSync("/proc/" + pid + "/cmdline", "utf8").replace(/\0/g, " ").trim();
+    const out = require("child_process").execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
+      "$p=Get-CimInstance Win32_Process -Filter \"ProcessId=" + pid + "\"; if($p){[string]$p.ParentProcessId + [char]9 + [string]$p.CommandLine}"],
+      { encoding: "utf8", timeout: 15000, windowsHide: true });
+    return out.trim();
+  } catch (e) { return ""; }
+}
+function parentOf(pid) {
+  try {
+    if (process.platform !== "win32") {
+      const m = /\nPPid:\s*(\d+)/.exec("\n" + fs.readFileSync("/proc/" + pid + "/status", "utf8"));
+      return m ? Number(m[1]) : 0;
+    }
+    const line = commandLineOf(pid);
+    return Number(line.split("\t")[0]) || 0;
+  } catch (e) { return 0; }
+}
+const CHANNEL_DEPLOY = /hosting[:\s]+channel[:\s]+deploy/i;
+function isChannelDeploy(readCmd, readParent, startPid) {
+  let pid = startPid;
+  for (let depth = 0; pid && depth < 8; depth++) {
+    if (CHANNEL_DEPLOY.test(readCmd(pid) || "")) return true;
+    const next = readParent(pid);
+    if (!next || next === pid) break;
+    pid = next;
+  }
+  return false;
+}
+function skipReason(env) {
+  if (env.PUBLISH_OWNER_UI_SKIP === "1") return "PUBLISH_OWNER_UI_SKIP=1";
+  if (isChannelDeploy(commandLineOf, parentOf, process.pid)) return "this is a preview channel deploy (hosting:channel:deploy)";
+  return "";
+}
+
 async function main() {
   const args = process.argv.slice(2);
   if (args.indexOf("--self-test") !== -1) {
     selfTest();
+    return;
+  }
+  const skip = skipReason(process.env);
+  if (skip) {
+    console.log("Owner tools were not published: " + skip + ". private/" + DOC_ID + " is unchanged.");
     return;
   }
   const source = ownerSource();

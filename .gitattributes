@@ -2,3 +2,6 @@
 firestore.rules text eol=lf
 # Predeploy rewrites writing/index.json with LF; keep the checkout LF too so git status stays clean with core.autocrlf=true
 writing/index.json text eol=lf
+# Debt clock pages and data are generated with LF (build-debt-clock.js --check); keep the checkout LF too with core.autocrlf=true
+debt-clock/** text eol=lf
+sitemap.xml text eol=lf

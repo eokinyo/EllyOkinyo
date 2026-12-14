@@ -103,7 +103,71 @@ pages.forEach(function (p) {
 const cp = fs.readFileSync(path.join(root, "debt-clock", "fi", "index.html"), "utf8");
 check("country page: combobox ARIA wiring", /role="combobox"[^>]*aria-autocomplete="list"[^>]*aria-expanded="false"[^>]*aria-controls="cbx-list"/.test(cp) && /role="listbox"/.test(cp) && (cp.match(/role="option"/g) || []).length === 11);
 check("country page: no-JS list of links to every country page", (cp.match(/<li><a href="\/debt-clock\/[a-z]{2}\/"/g) || []).length === 11 && /aria-current="page">Finland/.test(cp));
-check("Kenya's thinner-data flag shows in the list", /id="cbx-opt-ke"[^>]*>Kenya<span class="thin-tag">thinner data/.test(cp));
+/* accessible name = text content, with whitespace collapsed (accname for text) */
+function accName(html) { return html.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim(); }
+const keOpt = /<li role="option" id="cbx-opt-ke"[^>]*>([\s\S]*?)<\/li>/.exec(cp);
+const keLink = /<a href="\/debt-clock\/ke\/"[^>]*>([\s\S]*?)<\/a>/.exec(cp);
+check("Kenya's combobox option has the accessible name 'Kenya (thinner data)'", keOpt && accName(keOpt[1]) === "Kenya (thinner data)", keOpt && accName(keOpt[1]));
+check("Kenya's no-JS link has the accessible name 'Kenya (thinner data)'", keLink && accName(keLink[1]) === "Kenya (thinner data)", keLink && accName(keLink[1]));
+const dcCss = fs.readFileSync(path.join(root, "debt-clock", "debt-clock.css"), "utf8");
+check("debt-clock.css has no dead .inp fragment or .draft-note rule", !/border-radius:10px;padding:10px 12px;font-family:inherit;font-size:14px\}/.test(dcCss) && !/\.draft-note\s*\{/.test(dcCss));
+check(".gitattributes checks debt-clock/** out with LF", /^debt-clock\/\*\* text eol=lf$/m.test(fs.readFileSync(path.join(root, ".gitattributes"), "utf8")));
+
+/* CRLF checkouts (core.autocrlf=true on Elly's Windows PC), in a temporary copy */
+{
+  const { execFileSync } = require("child_process");
+  const os = require("os");
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ndugu-dc-crlf-"));
+  try {
+    [".gitattributes", "sitemap.xml", "index.html", "404.html"].forEach(function (f) { fs.copyFileSync(path.join(root, f), path.join(tmp, f)); });
+    ["scripts", "debt-clock", "writing"].forEach(function (d) { fs.cpSync(path.join(root, d), path.join(tmp, d), { recursive: true }); });
+    const gen = ["debt-clock/index.html"].concat(slugs.map(function (x) { return "debt-clock/" + x + "/index.html"; })).concat(["sitemap.xml"]);
+    gen.forEach(function (rel) {
+      const p = path.join(tmp, rel);
+      fs.writeFileSync(p, fs.readFileSync(p, "utf8").replace(/\r?\n/g, "\r\n"));
+    });
+    let out = "", code = 0;
+    try { out = execFileSync(process.execPath, [path.join(tmp, "scripts", "build-debt-clock.js"), "--check"], { encoding: "utf8", stdio: "pipe" }); }
+    catch (e) { code = e.status; out = String(e.stdout || "") + String(e.stderr || ""); }
+    check("CRLF checkout: all 12 pages and sitemap.xml in CRLF, --check passes", code === 0 && /check passed/.test(out), out.trim());
+    const kp = path.join(tmp, "debt-clock", "ke", "index.html");
+    fs.writeFileSync(kp, fs.readFileSync(kp, "utf8").replace("Kenya debt clock</h1>", "Kenya debt clock (changed)</h1>"));
+    code = 0;
+    try { execFileSync(process.execPath, [path.join(tmp, "scripts", "build-debt-clock.js"), "--check"], { encoding: "utf8", stdio: "pipe" }); }
+    catch (e) { code = e.status; }
+    check("CRLF checkout: a real content change is still reported as stale", code === 1);
+    execFileSync(process.execPath, [path.join(tmp, "scripts", "build-debt-clock.js")], { encoding: "utf8", stdio: "pipe" });
+    check("CRLF checkout: a rewrite keeps the file's CRLF line endings", fs.readFileSync(kp, "utf8").indexOf("\r\n") !== -1);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });   /* only the folder made above */
+  }
+}
+
+/* publish-owner-ui.js skips preview channel deploys */
+{
+  const { execFileSync } = require("child_process");
+  const os = require("os");
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ndugu-owner-ui-"));
+  try {
+    fs.cpSync(path.join(root, "scripts"), path.join(tmp, "scripts"), { recursive: true });
+    fs.copyFileSync(path.join(root, ".firebaserc"), path.join(tmp, ".firebaserc"));
+    const bin = path.join(tmp, "node_modules", "firebase-tools", "lib", "bin");
+    fs.mkdirSync(bin, { recursive: true });
+    fs.mkdirSync(path.join(tmp, "node_modules", "firebase-tools", "lib"), { recursive: true });
+    /* a stand-in for the CLI: runs the predeploy step the way firebase-tools does (shell child) */
+    fs.writeFileSync(path.join(tmp, "node_modules", "firebase-tools", "lib", "bin.js"),
+      'require("child_process").spawnSync(process.execPath, ["scripts/publish-owner-ui.js", "--dry-run"], { stdio: "inherit" });\n');
+    function runCli(args, env) {
+      try { return execFileSync(process.execPath, [path.join(tmp, "node_modules", "firebase-tools", "lib", "bin.js")].concat(args), { cwd: tmp, encoding: "utf8", env: Object.assign({}, process.env, env || {}) }); }
+      catch (e) { return String(e.stdout || "") + String(e.stderr || ""); }
+    }
+    check("publish-owner-ui: a preview channel deploy (hosting:channel:deploy) is skipped", /not published: this is a preview channel deploy/.test(runCli(["hosting:channel:deploy", "debt-clock-v1"])));
+    check("publish-owner-ui: a live deploy (firebase deploy) still publishes", /Dry run\. Would write private\/ownerUi/.test(runCli(["deploy", "--only", "hosting"])));
+    check("publish-owner-ui: PUBLISH_OWNER_UI_SKIP=1 skips", /not published: PUBLISH_OWNER_UI_SKIP=1/.test(runCli(["deploy"], { PUBLISH_OWNER_UI_SKIP: "1" })));
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });   /* only the folder made above */
+  }
+}
 check("FI hyphenation off", /hyphens:none/.test(fs.readFileSync(path.join(root, "debt-clock", "debt-clock.css"), "utf8")));
 const CC = require("./check-counters.js");
 const owner = fs.readFileSync(path.join(root, "scripts", "owner-ui.js"), "utf8");

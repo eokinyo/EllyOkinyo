@@ -72,7 +72,7 @@ function links(countries, current, nojs) {
     countries.map(function (c) {
       const n = c.data.country.name;
       return '<li><a href="/debt-clock/' + c.entry.slug + '/"' + (c.entry.slug === current ? ' aria-current="page"' : "") + ">" + esc(n) +
-        (c.thin ? '<span class="thin-tag">thinner data</span>' : "") + "</a></li>";
+        (c.thin ? ' <span class="thin-tag">(thinner data)</span>' : "") + "</a></li>";
     }).join("") + "</ul></nav>";
 }
 
@@ -88,7 +88,7 @@ function combobox(countries, current) {
     countries.map(function (c) {
       const n = c.data.country.name, s = c.entry.slug;
       return '<li role="option" id="cbx-opt-' + s + '" data-slug="' + s + '" data-name="' + esc(n) + '" data-href="/debt-clock/' + s + '/" aria-selected="' + (s === current) + '">' +
-        esc(n) + (c.thin ? '<span class="thin-tag">thinner data</span>' : "") + "</li>";
+        esc(n) + (c.thin ? ' <span class="thin-tag">(thinner data)</span>' : "") + "</li>";
     }).join("") +
     '</ul><p class="cbx-empty" hidden>No country matches.</p><p class="sr-only cbx-status" role="status" aria-live="polite"></p></div>';
 }
@@ -195,8 +195,9 @@ function countryPage(c, countries) {
 
 function sitemapWith(xml, urls) {
   let out = xml;
+  const eol = xml.indexOf("\r\n") !== -1 ? "\r\n" : "\n";
   urls.forEach(function (u) {
-    if (out.indexOf("<loc>" + SITE + u + "</loc>") === -1) out = out.replace("</urlset>", "  <url>\n    <loc>" + SITE + u + "</loc>\n  </url>\n</urlset>");
+    if (out.indexOf("<loc>" + SITE + u + "</loc>") === -1) out = out.replace("</urlset>", ["  <url>", "    <loc>" + SITE + u + "</loc>", "  </url>", "</urlset>"].join(eol));
   });
   return out;
 }
@@ -218,10 +219,17 @@ function main(argv) {
   try { o = args(argv); } catch (e) { console.error("build-debt-clock: " + e.message); return 2; }
   let files;
   try { files = plan(o); } catch (e) { console.error("build-debt-clock: " + e.message); return 1; }
-  const stale = Object.keys(files).filter(function (rel) {
+  /* Line endings do not count: with core.autocrlf=true (Elly's Windows PC) git
+     may check the generated files out with CRLF. --check compares with CRLF
+     read as LF; a real write keeps the file's own line endings. */
+  function lf(t) { return t.replace(/\r\n/g, "\n"); }
+  function same(rel, want) {
     const p = path.join(root, rel);
-    return !fs.existsSync(p) || fs.readFileSync(p, "utf8") !== files[rel];
-  });
+    if (!fs.existsSync(p)) return false;
+    const have = fs.readFileSync(p, "utf8");
+    return o.check ? lf(have) === lf(want) : have === want;
+  }
+  const stale = Object.keys(files).filter(function (rel) { return !same(rel, files[rel]); });
   if (o.check) {
     if (stale.length) { console.error("Debt clock check failed. Stale or missing: " + stale.join(", ") + "\nRun node scripts/build-debt-clock.js"); return 1; }
     console.log("Debt clock check passed. " + Object.keys(files).length + " files up to date.");
@@ -230,7 +238,9 @@ function main(argv) {
   stale.forEach(function (rel) {
     const p = path.join(root, rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
-    fs.writeFileSync(p, files[rel]);
+    const before = fs.existsSync(p) ? fs.readFileSync(p, "utf8") : "";
+    const keepCrlf = before.indexOf("\r\n") !== -1 && files[rel].indexOf("\r\n") === -1;
+    fs.writeFileSync(p, keepCrlf ? files[rel].replace(/\n/g, "\r\n") : files[rel]);
   });
   console.log("Debt clock built. " + stale.length + " of " + Object.keys(files).length + " files written.");
   return 0;
