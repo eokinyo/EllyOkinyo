@@ -1,0 +1,1069 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/eokinyo/team-ops/issues/143/debt_clock.schema.json",
+  "title": "Debt clock country file",
+  "description": "One file per country, written by the weekly pipeline and read by the browser. Schema 1.1.0. National currency is canonical for every money value; the `fx` block carries the dated EUR and USD reference rates the page multiplies by. Every number carries its source URL, series code, vintage and retrieval date through the `inputs` list. Every gap is an explicit object with `value: null` and a reason. Nothing is imputed, filled or estimated by the pipeline beyond the stated, documented method; a missing value stays null.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_at",
+    "country",
+    "fx",
+    "variables"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.1.0"
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC time the file was built."
+    },
+    "country": {
+      "$ref": "#/$defs/Country"
+    },
+    "variables": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "public_debt",
+        "public_debt_pct_gdp",
+        "private_debt",
+        "deficit",
+        "net_interest",
+        "pension_contributions",
+        "pension_spending",
+        "population",
+        "old_age_dependency"
+      ],
+      "properties": {
+        "public_debt": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/TickingVariable"
+            },
+            {
+              "properties": {
+                "id": {
+                  "const": "public_debt"
+                }
+              }
+            }
+          ]
+        },
+        "public_debt_pct_gdp": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/RatioVariable"
+            },
+            {
+              "properties": {
+                "id": {
+                  "const": "public_debt_pct_gdp"
+                }
+              }
+            }
+          ]
+        },
+        "private_debt": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/TickingVariable"
+            },
+            {
+              "properties": {
+                "id": {
+                  "const": "private_debt"
+                }
+              }
+            }
+          ]
+        },
+        "deficit": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/CounterVariable"
+            },
+            {
+              "properties": {
+                "id": {
+                  "const": "deficit"
+                }
+              }
+            }
+          ]
+        },
+        "net_interest": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/CounterVariable"
+            },
+            {
+              "properties": {
+                "id": {
+                  "const": "net_interest"
+                }
+              }
+            }
+          ]
+        },
+        "pension_contributions": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/CounterVariable"
+            },
+            {
+              "properties": {
+                "id": {
+                  "const": "pension_contributions"
+                }
+              }
+            }
+          ]
+        },
+        "pension_spending": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/RatioVariable"
+            },
+            {
+              "properties": {
+                "id": {
+                  "const": "pension_spending"
+                }
+              }
+            }
+          ]
+        },
+        "population": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/StaticVariable"
+            },
+            {
+              "properties": {
+                "id": {
+                  "const": "population"
+                }
+              }
+            }
+          ]
+        },
+        "old_age_dependency": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/StaticVariable"
+            },
+            {
+              "properties": {
+                "id": {
+                  "const": "old_age_dependency"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "fx": {
+      "$ref": "#/$defs/FxBlock"
+    }
+  },
+  "$defs": {
+    "Country": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "iso3",
+        "iso2",
+        "slug",
+        "name",
+        "national_currency",
+        "notes"
+      ],
+      "properties": {
+        "iso3": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "iso2": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$"
+        },
+        "slug": {
+          "type": "string",
+          "pattern": "^[a-z]{2}$",
+          "description": "Last part of the page path, for example /debt-clock/fi."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "national_currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$",
+          "description": "ISO 4217 code."
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Country level data quality notes, for example thinner coverage."
+        }
+      }
+    },
+    "NullReason": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "detail"
+      ],
+      "properties": {
+        "code": {
+          "enum": [
+            "country_not_covered",
+            "not_published_by_source",
+            "no_official_projection",
+            "pending_token",
+            "source_error",
+            "stale_series",
+            "definition_pending_signoff",
+            "no_reference_rate",
+            "static_by_design",
+            "source_blocked",
+            "fx_date_mismatch"
+          ]
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Plain sentence the page may show next to 'not available'."
+        }
+      }
+    },
+    "Gap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "null_reason"
+      ],
+      "properties": {
+        "value": {
+          "type": "null"
+        },
+        "null_reason": {
+          "$ref": "#/$defs/NullReason"
+        }
+      }
+    },
+    "Point": {
+      "type": "object",
+      "description": "One level at one moment. `anchor` is the instant the browser interpolates from or toward. For a stock reported at the end of a period, anchor is the first instant after the period ends, in UTC.",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "period",
+        "period_end",
+        "anchor",
+        "status",
+        "input_ids"
+      ],
+      "properties": {
+        "value": {
+          "type": "number"
+        },
+        "period": {
+          "type": "string",
+          "pattern": "^[0-9]{4}(-Q[1-4])?$",
+          "description": "Year, or year and quarter."
+        },
+        "period_end": {
+          "type": "string",
+          "format": "date"
+        },
+        "anchor": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "status": {
+          "enum": [
+            "actual",
+            "projection"
+          ]
+        },
+        "input_ids": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          },
+          "description": "Ids in the variable's `inputs` list this value is built from."
+        },
+        "formula": {
+          "type": "string",
+          "description": "Present when the value is computed from several inputs."
+        },
+        "basis": {
+          "enum": [
+            "official_projection",
+            "trend_continuation",
+            "carried_forward"
+          ],
+          "description": "How a projection t1 was formed. official_projection: a source publishes it (IMF WEO). trend_continuation: the past four quarters repeat (private debt). carried_forward: the last published year is repeated unchanged (pension contributions)."
+        }
+      }
+    },
+    "Rate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "unit",
+        "basis"
+      ],
+      "properties": {
+        "value": {
+          "type": "number",
+          "description": "(t1.value - t0.value) divided by the seconds between the two anchors."
+        },
+        "unit": {
+          "type": "string",
+          "examples": [
+            "SEK per second"
+          ]
+        },
+        "basis": {
+          "enum": [
+            "linear_interpolation",
+            "trend_last_four_quarters",
+            "linear_to_full_year_figure"
+          ]
+        }
+      }
+    },
+    "PointOrGap": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Point"
+        },
+        {
+          "$ref": "#/$defs/Gap"
+        }
+      ]
+    },
+    "Series": {
+      "type": "object",
+      "description": "Ticking series. The browser shows t0.value + rate_per_second * (now - t0.anchor), clamped to [t0, t1] unless t1 is a gap, in which case it shows t0 as a static figure.",
+      "additionalProperties": false,
+      "required": [
+        "unit",
+        "t0",
+        "t1",
+        "rate_per_second"
+      ],
+      "properties": {
+        "unit": {
+          "type": "string",
+          "examples": [
+            "SEK",
+            "SEK per person",
+            "percent of GDP"
+          ]
+        },
+        "t0": {
+          "$ref": "#/$defs/Point"
+        },
+        "t1": {
+          "$ref": "#/$defs/PointOrGap"
+        },
+        "rate_per_second": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Rate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        }
+      }
+    },
+    "Input": {
+      "type": "object",
+      "description": "One figure exactly as taken from a source, with everything needed to find it again.",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label",
+        "value",
+        "unit",
+        "period",
+        "status",
+        "source_name",
+        "source_url",
+        "series_code",
+        "vintage",
+        "retrieved_at"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "label": {
+          "type": "string"
+        },
+        "value": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "description": "Unit exactly as the source states it after any scale factor is applied, for example 'SEK' or 'percent of GDP'."
+        },
+        "period": {
+          "type": "string",
+          "pattern": "^[0-9]{4}(-Q[1-4])?$"
+        },
+        "status": {
+          "enum": [
+            "actual",
+            "projection"
+          ]
+        },
+        "source_name": {
+          "type": "string"
+        },
+        "source_url": {
+          "type": "string",
+          "format": "uri",
+          "description": "The exact API request that returns this figure, or the open bulk file."
+        },
+        "series_code": {
+          "type": "string"
+        },
+        "vintage": {
+          "type": "string",
+          "description": "Release or revision of the source, for example 'World Economic Outlook, October 2026'."
+        },
+        "retrieved_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "UTC time the figure was retrieved from the source. For a manual yearly entry, the date it was entered (midnight UTC)."
+        },
+        "derivation": {
+          "type": "string",
+          "description": "Present when the pipeline computes this input from published columns rather than reading it."
+        }
+      }
+    },
+    "Attribution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_name",
+        "text",
+        "url"
+      ],
+      "properties": {
+        "source_name": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        }
+      }
+    },
+    "Warning": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "detail"
+      ],
+      "properties": {
+        "code": {
+          "enum": [
+            "t1_before_generation",
+            "annual_series",
+            "central_government_only",
+            "definition_pending_signoff",
+            "population_period_mismatch",
+            "source_scope_differs",
+            "carried_forward",
+            "net_interest_net_of_receipts",
+            "trend_extrapolation",
+            "surplus_is_negative",
+            "manual_entry"
+          ]
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "VariableBase": {
+      "type": "object",
+      "required": [
+        "id",
+        "label",
+        "definition",
+        "attribution",
+        "warnings",
+        "data"
+      ],
+      "properties": {
+        "id": {
+          "enum": [
+            "public_debt",
+            "public_debt_pct_gdp",
+            "private_debt",
+            "deficit",
+            "net_interest",
+            "pension_contributions",
+            "pension_spending",
+            "population",
+            "old_age_dependency"
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "definition": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The one stated definition for this variable."
+        },
+        "frequency": {
+          "enum": [
+            "annual",
+            "quarterly"
+          ]
+        },
+        "attribution": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/Attribution"
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Warning"
+          }
+        }
+      }
+    },
+    "TickingData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "currency",
+        "per_person",
+        "total",
+        "inputs"
+      ],
+      "properties": {
+        "currency": {
+          "$ref": "#/$defs/CurrencyCode"
+        },
+        "per_person": {
+          "$ref": "#/$defs/Series"
+        },
+        "total": {
+          "$ref": "#/$defs/Series"
+        },
+        "inputs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/Input"
+          }
+        }
+      }
+    },
+    "TickingVariable": {
+      "unevaluatedProperties": false,
+      "allOf": [
+        {
+          "$ref": "#/$defs/VariableBase"
+        },
+        {
+          "type": "object",
+          "required": [
+            "data"
+          ],
+          "properties": {
+            "data": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/TickingData"
+                },
+                {
+                  "$ref": "#/$defs/Gap"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "StaticData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unit",
+        "latest",
+        "inputs"
+      ],
+      "properties": {
+        "unit": {
+          "type": "string",
+          "examples": [
+            "persons",
+            "old-age population per 100 aged 15-64",
+            "EUR"
+          ]
+        },
+        "latest": {
+          "$ref": "#/$defs/Point"
+        },
+        "per_person": {
+          "$ref": "#/$defs/PointOrGap"
+        },
+        "inputs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/Input"
+          }
+        }
+      }
+    },
+    "StaticVariable": {
+      "unevaluatedProperties": false,
+      "allOf": [
+        {
+          "$ref": "#/$defs/VariableBase"
+        },
+        {
+          "type": "object",
+          "required": [
+            "data"
+          ],
+          "properties": {
+            "data": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/StaticData"
+                },
+                {
+                  "$ref": "#/$defs/Gap"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "CurrencyCode": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$",
+      "description": "ISO 4217. Always the country's national currency: canonical for every money value."
+    },
+    "CounterStart": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "period",
+        "anchor",
+        "status"
+      ],
+      "description": "Yearly counters start at zero at 1 January 00:00 UTC of the counter year.",
+      "properties": {
+        "value": {
+          "const": 0
+        },
+        "period": {
+          "type": "string",
+          "pattern": "^[0-9]{4}$"
+        },
+        "anchor": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "status": {
+          "const": "counter_start"
+        }
+      }
+    },
+    "CounterSeries": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unit",
+        "t0",
+        "t1",
+        "rate_per_second"
+      ],
+      "description": "Yearly counter: the browser shows rate_per_second * (now - t0.anchor), with now clamped to [t0.anchor, t1.anchor], which holds for either sign of the rate. t1 is the full-year figure at the first instant of the next year. Display rule (Rauta, 11 Dec 2026): never show a counter with a minus sign. When t1 is negative the page flips the label (for example 'Budget surplus this year', 'Net interest received this year') and counts up the absolute value, same style otherwise.",
+      "properties": {
+        "unit": {
+          "type": "string",
+          "examples": [
+            "SEK"
+          ]
+        },
+        "t0": {
+          "$ref": "#/$defs/CounterStart"
+        },
+        "t1": {
+          "$ref": "#/$defs/Point"
+        },
+        "rate_per_second": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Rate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        }
+      },
+      "x-display-rule": {
+        "negative_values": "flip_label_and_count_absolute_value",
+        "clamp": "[t0.anchor, t1.anchor]"
+      }
+    },
+    "CounterData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "currency",
+        "counter_year",
+        "total",
+        "inputs"
+      ],
+      "properties": {
+        "currency": {
+          "$ref": "#/$defs/CurrencyCode"
+        },
+        "counter_year": {
+          "type": "integer",
+          "minimum": 2000
+        },
+        "total": {
+          "$ref": "#/$defs/CounterSeries"
+        },
+        "inputs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/Input"
+          }
+        }
+      }
+    },
+    "CounterVariable": {
+      "unevaluatedProperties": false,
+      "allOf": [
+        {
+          "$ref": "#/$defs/VariableBase"
+        },
+        {
+          "type": "object",
+          "required": [
+            "data"
+          ],
+          "properties": {
+            "data": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/CounterData"
+                },
+                {
+                  "$ref": "#/$defs/Gap"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "RatioData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unit",
+        "series",
+        "inputs"
+      ],
+      "description": "Static annual ratio with its projection beside it when a source publishes one. The page does not tick it.",
+      "properties": {
+        "unit": {
+          "type": "string",
+          "examples": [
+            "percent of GDP"
+          ]
+        },
+        "series": {
+          "$ref": "#/$defs/Series"
+        },
+        "inputs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/Input"
+          }
+        }
+      }
+    },
+    "RatioVariable": {
+      "unevaluatedProperties": false,
+      "allOf": [
+        {
+          "$ref": "#/$defs/VariableBase"
+        },
+        {
+          "type": "object",
+          "required": [
+            "data"
+          ],
+          "properties": {
+            "data": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/RatioData"
+                },
+                {
+                  "$ref": "#/$defs/Gap"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "FxQuote": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "series_code",
+        "currency",
+        "per_eur",
+        "date"
+      ],
+      "description": "One ECB euro foreign exchange reference rate exactly as published: units of `currency` per 1 EUR.",
+      "properties": {
+        "series_code": {
+          "type": "string"
+        },
+        "currency": {
+          "$ref": "#/$defs/CurrencyCode"
+        },
+        "per_eur": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "date": {
+          "type": "string",
+          "format": "date"
+        }
+      }
+    },
+    "FxRate": {
+      "type": "object",
+      "unevaluatedProperties": false,
+      "description": "`value` is the number of `to` units for 1 `from` unit. Multiply a national currency amount by `value` to show it in `to`. `date` is the ECB observation date, which the page must show next to the converted figure.",
+      "required": [
+        "from",
+        "to",
+        "value",
+        "kind"
+      ],
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/CurrencyCode"
+        },
+        "to": {
+          "enum": [
+            "EUR",
+            "USD"
+          ]
+        },
+        "value": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "kind": {
+          "enum": [
+            "identity",
+            "ecb_direct",
+            "ecb_inverse",
+            "ecb_cross"
+          ],
+          "description": "identity: same currency, rate 1. ecb_direct: the ECB quote as published (EUR to USD for euro area countries). ecb_inverse: 1 divided by the ECB quote (national to EUR). ecb_cross: two ECB quotes combined through the euro (national to USD)."
+        },
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "source_name": {
+          "type": "string"
+        },
+        "source_url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "vintage": {
+          "type": "string"
+        },
+        "retrieved_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "derivation": {
+          "type": "string"
+        },
+        "quotes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/FxQuote"
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "identity"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "const": 1
+          }
+        }
+      },
+      "else": {
+        "required": [
+          "date",
+          "source_name",
+          "source_url",
+          "vintage",
+          "retrieved_at",
+          "derivation",
+          "quotes"
+        ]
+      }
+    },
+    "FxBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "national_currency",
+        "options",
+        "to_eur",
+        "to_usd"
+      ],
+      "description": "Currency toggle data. National currency is the default and always offered. `options` lists what the page may offer: Kenya has no ECB reference rate (HTTP 404), so its options are national only and both rates are gaps (spec by Ciru, approved 11 Dec 2026).",
+      "properties": {
+        "national_currency": {
+          "$ref": "#/$defs/CurrencyCode"
+        },
+        "options": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "national",
+              "eur",
+              "usd"
+            ]
+          },
+          "contains": {
+            "const": "national"
+          }
+        },
+        "to_eur": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/FxRate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "to_usd": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/FxRate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "country": {
+            "properties": {
+              "iso3": {
+                "const": "KEN"
+              }
+            },
+            "required": [
+              "iso3"
+            ]
+          }
+        },
+        "required": [
+          "country"
+        ]
+      },
+      "then": {
+        "properties": {
+          "fx": {
+            "properties": {
+              "options": {
+                "const": [
+                  "national"
+                ]
+              },
+              "to_eur": {
+                "$ref": "#/$defs/Gap"
+              },
+              "to_usd": {
+                "$ref": "#/$defs/Gap"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

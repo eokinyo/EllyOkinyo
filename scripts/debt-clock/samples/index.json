@@ -1,0 +1,246 @@
+{
+  "schema_version": "1.1.0",
+  "generated_at": "2026-12-11T19:56:08Z",
+  "countries": [
+    {
+      "iso3": "FIN",
+      "slug": "fi",
+      "name": "Finland",
+      "file": "fi.json",
+      "available": {
+        "public_debt": true,
+        "public_debt_pct_gdp": true,
+        "private_debt": true,
+        "deficit": true,
+        "net_interest": true,
+        "pension_contributions": true,
+        "pension_spending": true,
+        "population": true,
+        "old_age_dependency": true
+      },
+      "currencies": [
+        "national",
+        "eur",
+        "usd"
+      ]
+    },
+    {
+      "iso3": "SWE",
+      "slug": "se",
+      "name": "Sweden",
+      "file": "se.json",
+      "available": {
+        "public_debt": true,
+        "public_debt_pct_gdp": true,
+        "private_debt": true,
+        "deficit": true,
+        "net_interest": true,
+        "pension_contributions": false,
+        "pension_spending": true,
+        "population": true,
+        "old_age_dependency": true
+      },
+      "currencies": [
+        "national",
+        "eur",
+        "usd"
+      ]
+    },
+    {
+      "iso3": "NOR",
+      "slug": "no",
+      "name": "Norway",
+      "file": "no.json",
+      "available": {
+        "public_debt": true,
+        "public_debt_pct_gdp": true,
+        "private_debt": true,
+        "deficit": true,
+        "net_interest": true,
+        "pension_contributions": false,
+        "pension_spending": true,
+        "population": true,
+        "old_age_dependency": true
+      },
+      "currencies": [
+        "national",
+        "eur",
+        "usd"
+      ]
+    },
+    {
+      "iso3": "DNK",
+      "slug": "dk",
+      "name": "Denmark",
+      "file": "dk.json",
+      "available": {
+        "public_debt": true,
+        "public_debt_pct_gdp": true,
+        "private_debt": true,
+        "deficit": true,
+        "net_interest": true,
+        "pension_contributions": false,
+        "pension_spending": true,
+        "population": true,
+        "old_age_dependency": true
+      },
+      "currencies": [
+        "national",
+        "eur",
+        "usd"
+      ]
+    },
+    {
+      "iso3": "DEU",
+      "slug": "de",
+      "name": "Germany",
+      "file": "de.json",
+      "available": {
+        "public_debt": true,
+        "public_debt_pct_gdp": true,
+        "private_debt": true,
+        "deficit": true,
+        "net_interest": true,
+        "pension_contributions": false,
+        "pension_spending": true,
+        "population": true,
+        "old_age_dependency": true
+      },
+      "currencies": [
+        "national",
+        "eur",
+        "usd"
+      ]
+    },
+    {
+      "iso3": "FRA",
+      "slug": "fr",
+      "name": "France",
+      "file": "fr.json",
+      "available": {
+        "public_debt": true,
+        "public_debt_pct_gdp": true,
+        "private_debt": true,
+        "deficit": true,
+        "net_interest": true,
+        "pension_contributions": false,
+        "pension_spending": true,
+        "population": true,
+        "old_age_dependency": true
+      },
+      "currencies": [
+        "national",
+        "eur",
+        "usd"
+      ]
+    },
+    {
+      "iso3": "ITA",
+      "slug": "it",
+      "name": "Italy",
+      "file": "it.json",
+      "available": {
+        "public_debt": true,
+        "public_debt_pct_gdp": true,
+        "private_debt": true,
+        "deficit": true,
+        "net_interest": true,
+        "pension_contributions": false,
+        "pension_spending": true,
+        "population": true,
+        "old_age_dependency": true
+      },
+      "currencies": [
+        "national",
+        "eur",
+        "usd"
+      ]
+    },
+    {
+      "iso3": "GBR",
+      "slug": "uk",
+      "name": "United Kingdom",
+      "file": "uk.json",
+      "available": {
+        "public_debt": true,
+        "public_debt_pct_gdp": true,
+        "private_debt": true,
+        "deficit": true,
+        "net_interest": true,
+        "pension_contributions": false,
+        "pension_spending": true,
+        "population": true,
+        "old_age_dependency": true
+      },
+      "currencies": [
+        "national",
+        "eur",
+        "usd"
+      ]
+    },
+    {
+      "iso3": "USA",
+      "slug": "us",
+      "name": "United States",
+      "file": "us.json",
+      "available": {
+        "public_debt": true,
+        "public_debt_pct_gdp": true,
+        "private_debt": true,
+        "deficit": true,
+        "net_interest": true,
+        "pension_contributions": true,
+        "pension_spending": true,
+        "population": true,
+        "old_age_dependency": true
+      },
+      "currencies": [
+        "national",
+        "eur",
+        "usd"
+      ]
+    },
+    {
+      "iso3": "JPN",
+      "slug": "jp",
+      "name": "Japan",
+      "file": "jp.json",
+      "available": {
+        "public_debt": true,
+        "public_debt_pct_gdp": true,
+        "private_debt": true,
+        "deficit": true,
+        "net_interest": true,
+        "pension_contributions": false,
+        "pension_spending": true,
+        "population": true,
+        "old_age_dependency": true
+      },
+      "currencies": [
+        "national",
+        "eur",
+        "usd"
+      ]
+    },
+    {
+      "iso3": "KEN",
+      "slug": "ke",
+      "name": "Kenya",
+      "file": "ke.json",
+      "available": {
+        "public_debt": true,
+        "public_debt_pct_gdp": true,
+        "private_debt": true,
+        "deficit": true,
+        "net_interest": true,
+        "pension_contributions": false,
+        "pension_spending": false,
+        "population": true,
+        "old_age_dependency": true
+      },
+      "currencies": [
+        "national"
+      ]
+    }
+  ]
+}

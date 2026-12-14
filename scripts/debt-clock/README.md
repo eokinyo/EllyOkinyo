@@ -1,0 +1,149 @@
+# Debt clock data pipeline (schema 1.1.0: schema, source check, samples)
+
+Data side of the debt clock at ellyokinyo.com/debt-clock. Board issues:
+[#143 the page](https://github.com/eokinyo/team-ops/issues/143) and
+[#144 the pipeline](https://github.com/eokinyo/team-ops/issues/144).
+This delivers the JSON schema the page is built against, a live source check
+for the 11 v1 countries (Finland, Sweden, Norway, Denmark, Germany, France,
+Italy, United Kingdom, United States, Japan, Kenya), and sample files.
+The fetch, validate and write scripts and the weekly schedule come in the next
+steps of #144.
+
+Schema 1.1.0 is built from Ciru's spec on #143 (approved 11 Dec 2026). It
+adds deficit, net interest and pension indicators and a currency block, and
+makes national currency the canonical unit for every money value.
+
+## What is here
+
+| Path | What |
+|---|---|
+| `schema/debt_clock.schema.json` | JSON Schema, draft 2020-12, for one country file (version 1.1.0) |
+| `schema/debt_clock_index.schema.json` | Schema for `index.json`, the list of country files |
+| `debt_clock/source_check.py` | Calls every source live and writes `output/source_check.csv` and `.md` |
+| `debt_clock/sources.py` | Fetchers and parsers, one per source |
+| `debt_clock/sample.py` | Reference mapping from source figures to the site JSON |
+| `samples/*.json` | One schema-valid file per country, built from live responses |
+| `output/source_check.csv` | The source check table: 11 countries by 21 series |
+| `tests/` | Offline tests: schema, samples, parsers, FX dating, Kenya's exception, check output |
+| `manual/` | Yearly manual figures with their source (US pension contributions) |
+
+## Reproduce
+
+```sh
+./run.sh
+```
+
+It creates a virtual environment, runs the live source check (writing
+`output/` and `samples/`), then the tests. The source check needs internet
+access and reflects the day it runs; the sources revise their data. The
+tests read the committed files and need no network.
+
+## Variables in a country file (schema 1.1.0)
+
+| Variable | Behaviour | Source |
+|---|---|---|
+| `public_debt` | ticks between two annual points, per person and total | IMF WEO `GGXWDG` (national currency), UN WPP population |
+| `public_debt_pct_gdp` | static annual, projection beside it | IMF WEO `GGXWDG_NGDP` |
+| `private_debt` | ticks at the pace of the last four quarters (Kenya: static) | BIS WS_TC `P` in national currency; Kenya: IMF Global Debt Database ratio times GDP |
+| `deficit` | yearly counter | IMF WEO `GGXCNL`, deficit is minus net lending |
+| `net_interest` | yearly counter, net of interest received | IMF WEO `GGXONLB` minus `GGXCNL` |
+| `pension_contributions` | yearly counter, last published year carried forward | Finland: ETK total premium income. US: SSA (blocked from the build box, so an explicit gap). Others: gap |
+| `pension_spending` | static annual | EU and Norway: Eurostat `gov_10a_exp` GF1002. UK, US, Japan: OECD SOCX. Kenya: gap |
+| `population`, `old_age_dependency` | static | UN WPP 2024 bulk files |
+
+Yearly counters start at zero on 1 January 00:00 UTC of the current year and
+grow linearly to the full year figure: `rate_per_second = t1.value / seconds in the year`.
+
+## Currency (`fx` block)
+
+National currency is canonical: every money value in a file is in the
+country's own currency. The `fx` block holds `to_eur` and `to_usd`, the number
+to multiply a national currency amount by. Rates are the ECB euro foreign
+exchange reference rates (`EXR`, daily, `SP00`), stated with their observation
+date, the exact request URL, the series codes and the quotes used:
+
+- `identity`: same currency (euro area to EUR, US to USD), rate 1, no date.
+- `ecb_direct`: the ECB quote as published (euro area to USD).
+- `ecb_inverse`: 1 divided by the ECB quote (national currency to EUR).
+- `ecb_cross`: USD per EUR divided by national currency per EUR. Both quotes must share the same observation date, or the rate is a gap.
+
+The date is the ECB observation date, not the build time; the page must show it.
+**Kenya is the exception, exactly as in Ciru's spec:** the ECB publishes no KES
+reference rate (the live request returns HTTP 404), so Kenya has no EUR or USD
+conversion in v1. Its `fx.options` is `["national"]` and both rates are gaps
+with code `no_reference_rate`. This is enforced in `sample.py`, not left to the
+data: a KES quote would not change it.
+
+## Rules the data follows
+
+- No invented or filled-in figures. Every value comes from a live API response; a gap is an explicit object `{"value": null, "null_reason": {"code", "detail"}}`.
+- Every figure lives in the variable's `inputs` list with its source URL, series code, vintage and retrieval date. Derived values name their inputs and formula.
+- The page ticks by linear interpolation: `t0.value + rate_per_second * (now - t0.anchor)`, between `t0` and `t1`. The rate is `(t1 - t0)` over the seconds between the two anchors. An `anchor` is the first instant after the period ends, in UTC.
+- A projection says how it was formed (`basis`): `official_projection` (IMF WEO), `trend_continuation` (private debt: the change over the last four quarters repeats, an Estimate) or `carried_forward` (last published pension year).
+- Ratios and anything with no projection do not tick; their rate is a gap with code `static_by_design` or `no_official_projection`.
+
+## Sources
+
+| Variable | Source | Endpoint |
+|---|---|---|
+| Public debt, deficit, net interest | [IMF World Economic Outlook](https://www.imf.org/en/Publications/WEO), GGXWDG, GGXWDG_NGDP, GGXCNL, GGXONLB | `https://api.imf.org/external/sdmx/2.1/data/IMF.RES,WEO/` ([cross-check: DataMapper](https://www.imf.org/external/datamapper/api/v1/GGXWDG_NGDP)) |
+| Private debt | [BIS total credit](https://data.bis.org/topics/TOTAL_CREDIT), dataflow WS_TC 2.0, unit XDC | `https://stats.bis.org/api/v2/data/dataflow/BIS/WS_TC/2.0/` |
+| Private debt, Kenya | [IMF Global Debt Database](https://www.imf.org/en/Topics/fiscal-policy/Global-Debt-Database), F3T4_PS_POGDP_PT and B1GQ_V_XDC | `https://api.imf.org/external/sdmx/2.1/data/IMF.FAD,GDD/` |
+| Pension spending | [Eurostat gov_10a_exp](https://ec.europa.eu/eurostat/databrowser/view/gov_10a_exp/default/table); [OECD SOCX](https://data-explorer.oecd.org/) | `https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/gov_10a_exp`, `https://sdmx.oecd.org/public/rest/data/` |
+| Pension contributions | [ETK](https://tilastot.etk.fi/) (Finland); [SSA 2026 Trustees Report](https://www.ssa.gov/oact/TR/2026/tr2026.pdf) (US, manual yearly entry) | `https://tilastot.etk.fi/api/v1/en/ETK/` |
+| FX | [ECB euro reference rates](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) | `https://data-api.ecb.europa.eu/service/data/EXR/` |
+| Population, old-age dependency (v1 source) | [UN World Population Prospects 2024](https://population.un.org/wpp/), open bulk CSV files | `https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/` (no token needed) |
+| Population, old-age dependency (optional API, off by default) | [UN Data Portal API](https://population.un.org/dataportalapi/index.html) | `https://population.un.org/dataportalapi/api/v1/` (runs only when `UN_DATA_PORTAL_TOKEN` is set) |
+| Cross-checks only | [World Bank WDI SP.POP.DPND.OL](https://data.worldbank.org/indicator/SP.POP.DPND.OL), [Eurostat spr_rec_sumt](https://ec.europa.eu/eurostat/databrowser/view/spr_rec_sumt/default/table), [OECD Table 29 D61](https://data-explorer.oecd.org/) | `https://api.worldbank.org/v2/`, `https://ec.europa.eu/eurostat/api/dissemination/`, `https://sdmx.oecd.org/public/rest/data/` |
+
+## UN population data: bulk files are the v1 source
+
+The v1 source for population and the old-age dependency ratio is the UN's open
+bulk CSV files for World Population Prospects 2024 (population on 1 July and the
+5-year age groups). They need no token. The old-age dependency ratio is computed
+from the age groups and matches the World Bank value (which is itself taken
+from the UN) to two decimals. The sample country files use these bulk files.
+
+The UN Data Portal API path is kept in the code but switched off by default. It
+runs only when the environment variable `UN_DATA_PORTAL_TOKEN` is set and not
+empty. When the variable is missing or empty, the source check skips the API
+without sending any request, and the two API rows in `output/source_check.csv`
+have status `skipped` with the reason "token not configured (deferred)". The
+token is read from the environment only, never from a file in the repository,
+and is never printed, logged or written anywhere. To switch the API on, set the
+variable in the shell or in the job environment that runs the check; do not put
+it in a file in this repository.
+
+## Pension contributions for the United States
+
+www.ssa.gov answers HTTP 403 to automated requests, so the US figure is a
+yearly manual entry: `manual/us_pension_contributions.json`, OASDI net payroll
+tax contributions for 2025, 1,322,618 million US dollars, from Table III.A3 of
+the 2026 OASDI Trustees Report (https://www.ssa.gov/oact/TR/2026/tr2026.pdf).
+The file records the source URL, table, vintage, who entered it and when. The
+input in the US sample carries the same provenance and a `manual_entry`
+warning. If the file is missing or incomplete, the US is an explicit
+`source_blocked` gap. Update the file once a year when the next Trustees
+Report is published. The source check still records the HTTP status of the
+automated SSA request.
+
+## Failing loudly
+
+A 400 or 404 from a source raises and stops the run, and a core source that
+returns no rows fails the build (`SourceFailure`). Fallbacks are limited: the
+IMF Global Debt Database is used for private debt only for Kenya, and OECD
+SOCX for pension spending only for the UK, the US and Japan. Any other country
+whose primary source has no rows gets an explicit gap, never another source.
+
+## Decisions for review
+
+1. Net interest sign: Rauta answered on 11 Dec 2026: keep `GGXONLB` minus `GGXCNL`, positive means interest paid. Ciru to confirm.
+2. Public debt anchors: the spec's quarterly anchor (Eurostat `gov_10q_ggdebt`, BIS `G`) and ratio rule are to be built next as a separate commit. `public_debt` still runs between the last WEO actual year and the next WEO year. Norway is static (spec).
+3. Japan: the last actual general government debt year is 2024, so the next projection year 2025 has already ended; the file is flagged `t1_before_generation`.
+4. Age convention: the file keeps 65+ per 100 aged 15 to 64; the page derives "workers per pensioner" as 100 divided by the value.
+5. Negative counters (Norway): the counter is clamped in time to [t0.anchor, t1.anchor]. Display rule: never show a minus sign; flip the label ("Budget surplus this year", "Net interest received this year") and count up the absolute value.
+6. Pension contributions follow the spec (Finland and the US only). The OECD Table 29 D61 series from step 1 is kept as a cross-check row.
+
+## Licence
+
+MIT, see `LICENSE`.

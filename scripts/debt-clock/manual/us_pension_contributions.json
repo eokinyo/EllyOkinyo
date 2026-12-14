@@ -1,0 +1,14 @@
+{
+  "country": "USA",
+  "indicator": "OASDI net payroll tax contributions, combined OASI and DI Trust Funds",
+  "year": 2025,
+  "value_million": 1322618,
+  "unit": "USD million",
+  "source_name": "US Social Security Administration, 2026 OASDI Trustees Report",
+  "source_url": "https://www.ssa.gov/oact/TR/2026/tr2026.pdf",
+  "table": "Table III.A3, Operations of the Combined OASI and DI Trust Funds, Calendar Year 2025",
+  "vintage": "2026 Annual Report of the Board of Trustees of the OASI and DI Trust Funds, transmitted 9 June 2026; Table III.A3",
+  "entered_by": "Luku",
+  "entered_at": "2026-12-11",
+  "note": "Entered by hand because www.ssa.gov answers HTTP 403 to automated requests. Update once a year when the next Trustees Report is published. Value in millions of US dollars as printed."
+}
