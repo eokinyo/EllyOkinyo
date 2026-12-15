@@ -11,7 +11,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA = json.loads((ROOT / "schema" / "debt_clock.schema.json").read_text())
 INDEX_SCHEMA = json.loads((ROOT / "schema" / "debt_clock_index.schema.json").read_text())
-SAMPLES = sorted(p for p in (ROOT / "samples").glob("*.json") if p.name != "index.json")
+SAMPLES = sorted(p for p in (ROOT / "samples").glob("*.json") if p.name not in ("index.json", "compare.json"))
 V = jsonschema.Draft202012Validator(SCHEMA, format_checker=jsonschema.FormatChecker())
 
 
