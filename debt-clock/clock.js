@@ -49,16 +49,27 @@
       big.style.fontSize = "";
       var max = parseFloat(getComputedStyle(big).fontSize);
       var w = big.parentNode.clientWidth - parseFloat(getComputedStyle(big.parentNode).paddingLeft) - parseFloat(getComputedStyle(big.parentNode).paddingRight);
-      /* Measure the real text width at the normal size (the estimate from
-         character counts was off once the web font replaced the fallback). */
+      /* Measure the unwrapped text width at the normal size: a Range gives one
+         rect per line, and their widths add up to the full text width even
+         when the number has already wrapped. */
       var unit = big.querySelector(".unit");
-      var need = num.getBoundingClientRect().width + (unit ? unit.getBoundingClientRect().width + (parseFloat(getComputedStyle(unit).marginLeft) || 0) : 0);
+      var range = document.createRange();
+      range.selectNodeContents(num);
+      var rects = range.getClientRects(), textW = 0;
+      for (var j = 0; j < rects.length; j++) textW += rects[j].width;
+      var need = textW + (unit ? unit.getBoundingClientRect().width + (parseFloat(getComputedStyle(unit).marginLeft) || 0) : 0);
       if (need > w && need > 0) {
         var px = Math.max(Math.floor(max * w / need), 16);
         big.style.fontSize = px + "px";
-        /* the unit's margin is in em, so check again and step down while it still wraps
-           (wrapped = the unit starts below the number; its top alone sits lower because it is baseline-aligned) */
-        for (var k = 0; k < 4 && px > 16 && unit && unit.getBoundingClientRect().top >= num.getBoundingClientRect().bottom - 2; k++) {
+        /* the unit's margin is in em, so check again and step down while the
+           number or the unit still wraps (the number wraps when it is taller
+           than one line; the unit wraps when it starts below the number) */
+        var lh = function () { return parseFloat(getComputedStyle(big).lineHeight) || px * 1.1; };
+        var wraps = function () {
+          return num.getBoundingClientRect().height > lh() * 1.5 ||
+            (unit && unit.getBoundingClientRect().top >= num.getBoundingClientRect().bottom - 2);
+        };
+        for (var k = 0; k < 6 && px > 16 && wraps(); k++) {
           px -= 1; big.style.fontSize = px + "px";
         }
       }
