@@ -147,6 +147,26 @@ is missing, malformed or does not end at the card's figure.
   official point differs from the country file (period and value). Files are written to a temporary
   folder first, then swapped in.
 
+## Comparison file for /debt-clock/compare/ (schema 1.2.0, team-ops #143 Stage C)
+
+`python -m debt_clock.compare` writes `samples/compare.json`, validated by
+`schema/debt_clock_compare.schema.json`. The build copies it to `debt-clock/data/compare.json` and
+fails if it is missing, if any of the 11 countries is missing from a series, or if a public debt
+line does not pass through the card's official figure.
+
+- Public debt, % of GDP: IMF WEO `GGXWDG_NGDP`, from the first WEO year (US 2001) to the WEO's latest
+  year; years after the latest actual are marked `projection_from` (drawn dashed).
+- Private debt, % of GDP: BIS WS_TC `Q.<cc>.P.A.M.770.A` (total credit to households and non-financial
+  companies, market value), the fourth quarter of each year. Kenya: IMF Global Debt Database
+  `F3T4_PS_POGDP_PT`, annual, with a substitute-source warning.
+- USD per person: debt in national currency (WEO `GGXWDG`; BIS `XDC`; Kenya GDD ratio x GDD GDP) divided
+  by that year's IMF implied rate (WEO `NGDP` / `NGDPD`, same vintage) and by the UN WPP 2024 population
+  on 1 July. No inflation adjustment. Starts in 1980, the first year with an implied rate.
+- One source per series, nothing filled in; a missing year is `null`.
+- Gate: the run stops and writes nothing if a source fails, a country is missing, the WEO latest actual
+  year or value differs from the card, or USD per person x the rate differs from the card's per person
+  figure. Written to a temporary file, then swapped in.
+
 ## Failing loudly
 
 A 400 or 404 from a source raises and stops the run, and a core source that

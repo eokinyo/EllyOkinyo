@@ -11,4 +11,6 @@ fi
 # Sparkline history (schema 1.2.0) from the same run; fails, and writes nothing, if a series
 # is missing or its last point differs from the country file just written.
 .venv/bin/python -m debt_clock.history
+# Comparison file for /debt-clock/compare/ (schema 1.2.0); same gate: fails, writes nothing.
+.venv/bin/python -m debt_clock.compare
 .venv/bin/python -m pytest -q

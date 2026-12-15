@@ -11,7 +11,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA = json.loads((ROOT / "schema" / "debt_clock.schema.json").read_text())
 INDEX_SCHEMA = json.loads((ROOT / "schema" / "debt_clock_index.schema.json").read_text())
-SAMPLES = sorted(p for p in (ROOT / "samples").glob("*.json") if p.name != "index.json")
+SAMPLES = sorted(p for p in (ROOT / "samples").glob("*.json") if p.name not in ("index.json", "compare.json"))
 V = jsonschema.Draft202012Validator(SCHEMA, format_checker=jsonschema.FormatChecker())
 
 
@@ -170,3 +170,28 @@ def test_extra_property_is_rejected():
     doc = copy.deepcopy(load("fi.json"))
     doc["variables"]["public_debt"]["note"] = "x"
     assert errors(doc)
+
+
+# compare.json is not a country file, so it is left out of SAMPLES above. It is never skipped:
+# it must validate against its own schema, and the copy the site serves must be the same file.
+COMPARE_SCHEMA = json.loads((ROOT / "schema" / "debt_clock_compare.schema.json").read_text())
+COMPARE_V = jsonschema.Draft202012Validator(COMPARE_SCHEMA, format_checker=jsonschema.FormatChecker())
+
+
+def test_compare_sample_validates_against_its_own_schema():
+    jsonschema.Draft202012Validator.check_schema(COMPARE_SCHEMA)
+    assert list(COMPARE_V.iter_errors(load("compare.json"))) == []
+
+
+def test_compare_schema_rejects_a_broken_file():
+    doc = load("compare.json")
+    del doc["series"]["public_pct"]["fi"]["sources"]
+    assert list(COMPARE_V.iter_errors(doc)) != []
+    doc = load("compare.json")
+    del doc["series"]["private_usd"]
+    assert list(COMPARE_V.iter_errors(doc)) != []
+
+
+def test_compare_file_served_by_the_site_is_the_sample():
+    served = ROOT.parent.parent / "debt-clock" / "data" / "compare.json"
+    assert served.read_bytes() == (ROOT / "samples" / "compare.json").read_bytes()
