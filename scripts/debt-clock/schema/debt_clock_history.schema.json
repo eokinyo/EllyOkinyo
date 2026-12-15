@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ellyokinyo.com/debt-clock/schema/debt_clock_history.schema.json",
+  "title": "Debt clock history file (sparklines), schema 1.2.0",
+  "description": "One file per country: official history per figure, one source per series, nothing filled in. A missing period is null. Additive to schema 1.1.0; the country files do not change.",
+  "type": "object",
+  "required": ["schema_version", "kind", "country", "generated_at", "sources", "series"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": "1.2.0"},
+    "kind": {"const": "debt_clock_history"},
+    "generated_at": {"type": "string", "format": "date-time"},
+    "country": {
+      "type": "object",
+      "required": ["iso3", "slug", "name", "currency"],
+      "additionalProperties": false,
+      "properties": {
+        "iso3": {"type": "string", "pattern": "^[A-Z]{3}$"},
+        "slug": {"type": "string", "pattern": "^[a-z]{2}$"},
+        "name": {"type": "string", "minLength": 1},
+        "currency": {"type": "string", "pattern": "^[A-Z]{3}$"}
+      }
+    },
+    "sources": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": ["name", "url", "series_code", "vintage", "retrieved_at"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "url": {"type": "string", "pattern": "^https://"},
+          "series_code": {"type": "string", "minLength": 1},
+          "vintage": {"type": "string", "minLength": 1},
+          "retrieved_at": {"type": "string", "format": "date-time"}
+        }
+      }
+    },
+    "series": {
+      "type": "object",
+      "required": ["public_debt.total", "public_debt.per_person", "public_debt_pct_gdp", "deficit.total", "net_interest.total",
+                   "private_debt.total", "private_debt.per_person", "old_age_dependency"],
+      "propertyNames": {"enum": ["public_debt.total", "public_debt.per_person", "private_debt.total", "private_debt.per_person",
+                                 "public_debt_pct_gdp", "deficit.total", "net_interest.total", "pension_contributions.total",
+                                 "pension_spending", "old_age_dependency"]},
+      "additionalProperties": {
+        "type": "object",
+        "required": ["freq", "start", "unit", "mult", "values", "last_official", "sources"],
+        "additionalProperties": false,
+        "properties": {
+          "freq": {"enum": ["A", "Q"]},
+          "start": {"type": "string", "pattern": "^[0-9]{4}(-Q[1-4])?$"},
+          "unit": {"type": "string", "minLength": 1},
+          "mult": {"type": "number", "exclusiveMinimum": 0},
+          "values": {"type": "array", "minItems": 2, "items": {"type": ["number", "null"]}},
+          "last_official": {"type": "string", "pattern": "^[0-9]{4}(-Q[1-4])?$"},
+          "last_period": {"type": "string", "pattern": "^[0-9]{4}$"},
+          "projection_from": {"type": "string", "pattern": "^[0-9]{4}$"},
+          "sources": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+          "code": {"type": "string"},
+          "formula": {"type": "string"},
+          "warning": {"type": "string"}
+        }
+      }
+    }
+  }
+}

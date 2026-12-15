@@ -127,6 +127,26 @@ warning. If the file is missing or incomplete, the US is an explicit
 Report is published. The source check still records the HTTP status of the
 automated SSA request.
 
+## History files for the sparklines (schema 1.2.0, team-ops #143 Stage B)
+
+`python -m debt_clock.history` writes `samples/history/<slug>.json`, one per country,
+validated by `schema/debt_clock_history.schema.json` (additive: the 1.1.0 country files do not
+change). `scripts/build-debt-clock.js` copies them to `debt-clock/data/history/` and fails if one
+is missing, malformed or does not end at the card's figure.
+
+- One source per series, no mixed back-fills, nothing filled or interpolated; a missing period is `null`.
+- Public debt, share of GDP, deficit (-GGXCNL) and net interest (GGXONLB - GGXCNL): IMF WEO, from the
+  first year the WEO has (US 2001) to the latest actual year. Private debt: BIS WS_TC `Q.<cc>.P.A.M.XDC.A`,
+  quarterly. Kenya private debt: IMF Global Debt Database ratio x GDP, annual, with a substitute-source
+  warning (the BIS has no Kenya series). Per person: divided by the UN WPP 2024 population on 1 July
+  (so per person starts in 1950 at the earliest). Pension spending: Eurostat gov_10a_exp GF1002 or OECD
+  SOCX, the same source as the country file. Pension contributions: Finland only (ETK). Dependency:
+  UN WPP 2024, estimates to 2023 and the UN projection after that, marked `projection_from`.
+- Each source entry names the request URL, series code, vintage and retrieval time.
+- Gate: the run fails, and writes nothing, if a source fails, a series is empty, or a series' last
+  official point differs from the country file (period and value). Files are written to a temporary
+  folder first, then swapped in.
+
 ## Failing loudly
 
 A 400 or 404 from a source raises and stops the run, and a core source that

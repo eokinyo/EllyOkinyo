@@ -8,4 +8,7 @@ if [ ! -x .venv/bin/python ]; then
 fi
 .venv/bin/pip install -q -r requirements.txt
 .venv/bin/python -m debt_clock.source_check --samples samples
+# Sparkline history (schema 1.2.0) from the same run; fails, and writes nothing, if a series
+# is missing or its last point differs from the country file just written.
+.venv/bin/python -m debt_clock.history
 .venv/bin/python -m pytest -q
