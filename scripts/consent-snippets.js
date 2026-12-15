@@ -6,7 +6,10 @@ const GA_ID = "G-B32YHK02EX";
 /* Banner text version. Bump it (here and BANNER_VERSION in consent.js) whenever the
    banner text changes; git keeps every version as the record of what was shown.
    2026-12-11-v1: first banner. 2026-12-11-v2: adds the disclosure facts (provider,
-   purpose, cookie names, lifetime, US transfer) after Sisu's legal review. */
+   purpose, cookie names, lifetime, US transfer) after Sisu's legal review.
+   15 Dec 2026: text shortened at Elly's request (Google Analytics counts page visits, choice via
+   Cookie Settings, no marketing use, link to the Google privacy policy); the consent behaviour is
+   unchanged, so the version stays 2026-12-11-v2. */
 const BANNER_VERSION = "2026-12-11-v2";
 
 const HEAD = [
@@ -25,23 +28,19 @@ const BANNER = [
   "<!-- consent-banner:start (scripts/consent-snippets.js) -->",
   '<div id="consent-banner" class="consent-banner" role="dialog" aria-labelledby="consent-title" aria-describedby="consent-text consent-facts" data-banner-version="' + BANNER_VERSION + '" hidden>',
   '<p id="consent-title" class="consent-title" tabindex="-1">Analytics cookies</p>',
-  '<p id="consent-text">This site can use Google Analytics to count visits. It sets cookies only if you accept. You can change your choice at any time with Cookie settings in the footer.</p>',
-  /* Disclosure facts (Sisu, team-ops #145 comment 7632396850, settings-layer text, with this site's measurement id). */
-  '<p id="consent-facts" class="consent-facts">Analytics (Google Analytics 4). Measures which pages are opened and how the site is used. Cookies _ga and _ga_' + GA_ID.replace(/^G-/, "") + ', valid for 2 years. Provider: Google Ireland Limited; data may be transferred to the United States (Google LLC). Advertising: not used. <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google privacy policy</a></p>',
+  '<p id="consent-text">This site uses Google Analytics to count page visits. You can change your choice at any time with Cookie Settings in the footer.</p>',
+  '<p id="consent-facts" class="consent-facts">Analytics measures which pages are opened and how the site is used. No information is used for marketing. <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google privacy policy</a></p>',
   '<div class="consent-actions"><button type="button" data-consent="reject">Reject</button><button type="button" data-consent="accept">Accept</button></div>',
   "</div>",
   "<!-- consent-banner:end -->"
 ].join("\n");
 
-const FOOT_TEXT = "Google Analytics runs only if you accept analytics cookies. It measures which pages are visited and how visitors reach the site. " +
-  "The provider is Google Ireland Limited, with possible transfer of data to Google LLC in the United States. " +
-  '<a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google privacy policy</a>.';
-const SETTINGS_LINK = '<button type="button" class="consent-link" data-consent-open>Cookie settings</button>';
+const FOOT_TEXT = "Would you like to change your cookie choice?";
+const SETTINGS_LINK = '<button type="button" class="consent-link" data-consent-open>Cookie Settings</button>';
 
 /* Footer line for article pages, the 404 page and generated pages. */
 const FOOT_P = '<p class="privacy" data-consent-footer>' + FOOT_TEXT + " " + SETTINGS_LINK + "</p>";
-/* Home page footer: the same wording plus the contact form sentence it already had. */
-const FOOT_HOME = '<div class="privacy-note" data-consent-footer>' + FOOT_TEXT +
-  " The contact form stores what you type in it (see the Contact page). " + SETTINGS_LINK + "</div>";
+/* Home page footer: the same line (an earlier contact form sentence was removed, Elly 15 Dec 2026). */
+const FOOT_HOME = '<div class="privacy-note" data-consent-footer>' + FOOT_TEXT + " " + SETTINGS_LINK + "</div>";
 
 module.exports = { GA_ID: GA_ID, BANNER_VERSION: BANNER_VERSION, HEAD: HEAD, BANNER: BANNER, FOOT_TEXT: FOOT_TEXT, SETTINGS_LINK: SETTINGS_LINK, FOOT_P: FOOT_P, FOOT_HOME: FOOT_HOME };

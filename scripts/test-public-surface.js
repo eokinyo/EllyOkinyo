@@ -42,8 +42,8 @@ const OBFUSCATED_ADDRESS = /[A-Za-z0-9._-]+(?:&#0*64;|&#x0*40;|&commat;)[A-Za-z0
    Every uploaded HTML page must carry, in this order: the Consent Mode v2
    default-denied block, then the /consent.js tag that names the GA4 id and
    loads gtag.js only after Accept. No page may load gtag.js or configure GA
-   itself. Every page also needs the banner markup, the footer "Cookie settings"
-   link and the footer wording that names the provider. consent.js must hold the
+   itself. Every page also needs the banner markup, the footer "Cookie Settings"
+   link and the banner's link to the Google privacy policy. consent.js must hold the
    gtag.js loader inside loadGA() and never grant the ad signals. The Firebase
    Analytics SDK and other GA/Firebase analytics APIs stay banned. */
 const GA4_ID = "G-B32YHK02EX";
@@ -55,8 +55,8 @@ const CONSENT_PAGE_NEEDLES = [
   'data-consent="accept"',
   'data-consent="reject"',
   "data-consent-open",
-  "Google Ireland Limited",
-  "Google LLC"
+  "https://policies.google.com/privacy",
+  "Cookie Settings"
 ];
 const ANALYTICS = [
   "firebase-analytics",

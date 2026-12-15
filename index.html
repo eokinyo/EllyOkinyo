@@ -88,8 +88,10 @@
     .nav-item{display:flex;align-items:center;gap:10px;padding:9px 14px;border-radius:999px;border:1px solid transparent;
         background:none;color:var(--text);font-family:inherit;font-size:15px;cursor:pointer;white-space:nowrap;text-align:left;
         transition:border-color 150ms ease}
-    @media(max-width:767px){nav{padding-top:12px} .nav-item{padding:7px 10px;font-size:13.5px;gap:6px}}
+    @media(max-width:767px){nav{padding-top:12px;gap:4px} .nav-item{padding:7px 8px;font-size:13px;gap:5px}}
+    @media(max-width:340px){#nav-container .nav-item i{display:none}}
     .nav-item:hover{color:var(--cream)} .nav-item.active{border-color:var(--line);color:var(--cream)}
+    a.nav-item{text-decoration:none;line-height:normal}
     .side-foot{padding:14px 18px;border-top:1px solid var(--line);font-size:12px}
     .side-foot a,.side-foot button{color:var(--olive);background:none;border:none;font-family:inherit;font-size:12px;cursor:pointer;padding:0}
     .side-foot button:hover{color:var(--yellow)} #sync-status{color:var(--muted);margin-top:8px}
@@ -229,8 +231,8 @@
 <!-- consent-banner:start (scripts/consent-snippets.js) -->
 <div id="consent-banner" class="consent-banner" role="dialog" aria-labelledby="consent-title" aria-describedby="consent-text consent-facts" data-banner-version="2026-12-11-v2" hidden>
 <p id="consent-title" class="consent-title" tabindex="-1">Analytics cookies</p>
-<p id="consent-text">This site can use Google Analytics to count visits. It sets cookies only if you accept. You can change your choice at any time with Cookie settings in the footer.</p>
-<p id="consent-facts" class="consent-facts">Analytics (Google Analytics 4). Measures which pages are opened and how the site is used. Cookies _ga and _ga_B32YHK02EX, valid for 2 years. Provider: Google Ireland Limited; data may be transferred to the United States (Google LLC). Advertising: not used. <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google privacy policy</a></p>
+<p id="consent-text">This site uses Google Analytics to count page visits. You can change your choice at any time with Cookie Settings in the footer.</p>
+<p id="consent-facts" class="consent-facts">Analytics measures which pages are opened and how the site is used. No information is used for marketing. <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google privacy policy</a></p>
 <div class="consent-actions"><button type="button" data-consent="reject">Reject</button><button type="button" data-consent="accept">Accept</button></div>
 </div>
 <!-- consent-banner:end -->
@@ -280,6 +282,11 @@
                             <h2 class="sub">Research interests</h2>
                             <p style="margin:0">Labour markets, especially how downturns hit different groups. In Finland, unemployment among people of foreign background aged 20–64 was 16.7% in 2024, against 6.6% for people of Finnish background (<a href="https://stat.fi/en/publication/cm6uhzyb4edzf07uqd79p16ku">Statistics Finland</a>). Remittances and household finance, with a focus on Kenya's diaspora inflows and what drives them. Time-series econometrics and forecasting: volatility models, forecast evaluation, and when machine learning helps and when it doesn't.</p>
                         </div>
+                    </div>
+                    <div class="card no-print" style="margin-top:18px">
+                        <h2 class="sub">Debt clock</h2>
+                        <p style="margin:0 0 14px">Public and private debt for 11 countries, moving between official figures. Every number is an estimate with its date and source.</p>
+                        <a class="btn btn-accent" href="/debt-clock/" style="text-decoration:none">Open the debt clock</a>
                     </div>
                     <div id="latest-writing" class="card no-print" style="display:none"></div>
                 </div>
@@ -364,7 +371,7 @@
             <section id="content-4" class="tab-content wrap">
                 <h2 class="title">Contact</h2>
                 <div class="card">
-                    <p style="margin-top:0">Send me a message with the form below and I will reply to the email address you give.</p>
+                    <p style="margin-top:0">Send me a message with the form below.</p>
                     <form id="contact-form" class="contact-form" novalidate aria-describedby="contact-privacy">
                         <div class="contact-field">
                             <label for="c-name">Name</label>
@@ -388,7 +395,7 @@
                         <button id="contact-send" type="submit" class="btn btn-accent"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Send</button>
                         <div id="contact-status" class="contact-status" role="status" aria-live="polite"></div>
                     </form>
-                    <p id="contact-privacy" class="contact-privacy">What is stored: the name, email address and message you type, and the time you send them, in my Firebase (Google) database, so that I can reply. The form sets no cookies and stores nothing on your device. Messages are kept only until they are no longer needed, and are reviewed once a year.</p>
+                    <p id="contact-privacy" class="contact-privacy">The form stores your name, email and message until they are no longer needed. They are reviewed once a year.</p>
                     <p class="contact-alt">Prefer another way? Find me on <a href="https://www.linkedin.com/in/elly-okinyo/" target="_blank" rel="me noopener">LinkedIn</a> or <a href="https://x.com/e_okinyo" target="_blank" rel="noopener">X</a>.</p>
                 </div>
             </section>
@@ -402,7 +409,7 @@
                     <a href="https://x.com/e_okinyo" target="_blank" rel="noopener" aria-label="X"><i class="fa-brands fa-x-twitter"></i></a>
                     <a href="#contact" aria-label="Contact form"><i class="fa-solid fa-envelope" aria-hidden="true"></i></a>
                 </div>
-                <div class="privacy-note" data-consent-footer>Google Analytics runs only if you accept analytics cookies. It measures which pages are visited and how visitors reach the site. The provider is Google Ireland Limited, with possible transfer of data to Google LLC in the United States. <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google privacy policy</a>. The contact form stores what you type in it (see the Contact page). <button type="button" class="consent-link" data-consent-open>Cookie settings</button></div>
+                <div class="privacy-note" data-consent-footer>Would you like to change your cookie choice? <button type="button" class="consent-link" data-consent-open>Cookie Settings</button></div>
             </footer>
         </main>
     </div>
@@ -562,6 +569,7 @@
         h+=navBtn(6,"fa-house","Home","switchTab(6)");
         h+=navBtn(3,"fa-pen-nib","Writing","goWriting()");
         h+=navBtn(1,"fa-briefcase","Research &amp; Projects","switchTab(1)");
+        h+='<a href="/economics/" id="nav-economics" class="nav-item"><i class="fa-solid fa-chart-line"></i><span>Economics</span></a>';
         h+=navBtn(2,"fa-user","CV","switchTab(2)");
         h+=navBtn(4,"fa-envelope","Contact","switchTab(4)");
         nav.innerHTML=h;
