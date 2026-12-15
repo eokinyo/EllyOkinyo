@@ -264,5 +264,87 @@ check("quarterly x: 2026-Q2 ends at 1 July 2026, the private debt anchor", Math.
   }
 })();
 
+/* Stage C: compare countries (compare.js + data/compare.json + /debt-clock/compare/) */
+(function () {
+  const CM = require("../debt-clock/compare.js");
+  const SPc = require("../debt-clock/spark.js");
+  const z = require("zlib");
+  const cmpSrc = fs.readFileSync(path.join(root, "debt-clock", "compare.js"));
+  const spSrc = fs.readFileSync(path.join(root, "debt-clock", "spark.js"));
+  const gzC = z.gzipSync(cmpSrc, { level: 9 }).length, gzS = z.gzipSync(spSrc, { level: 9 }).length;
+  check("compare.js is at most 8 KB gzipped (" + gzC + " bytes)", gzC <= 8192, gzC);
+  check("spark.js with multi() is still at most 8 KB gzipped (" + gzS + " bytes)", gzS <= 8192, gzS);
+  const doc = JSON.parse(fs.readFileSync(path.join(dataDir, "compare.json"), "utf8"));
+  const cards = {}; slugs.forEach(function (sl) { cards[sl] = load(sl); });
+  check("compare.json passes compare.validate against all 11 cards", CM.validate(doc, cards).length === 0, CM.validate(doc, cards).join("; "));
+  check("compare.json copied byte for byte from the pipeline sample",
+    fs.readFileSync(path.join(root, "scripts", "debt-clock", "samples", "compare.json"), "utf8") === fs.readFileSync(path.join(dataDir, "compare.json"), "utf8"));
+  ["public_pct", "public_usd", "private_pct", "private_usd"].forEach(function (k) {
+    check(k + ": all 11 countries present", slugs.every(function (sl) { return doc.series[k][sl] && doc.series[k][sl].values.length > 1; }));
+  });
+  /* palette contrast against the page background */
+  function lum(hex) { return [1, 3, 5].map(function (i) { const c = parseInt(hex.substr(i, 2), 16) / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }).reduce(function (a, c, i) { return a + c * [0.2126, 0.7152, 0.0722][i]; }, 0); }
+  const bg = lum("#1d2021");
+  check("6 line colours, each at least 3:1 against #1d2021", SPc.PAL.length === 6 && SPc.PAL.every(function (c) { return (lum(c) + 0.05) / (bg + 0.05) >= 3; }), SPc.PAL.join(","));
+  /* hash */
+  const h = CM.parseHash("#m=usd&c=ke,jp,zz,ke", slugs);
+  check("parseHash keeps known slugs once and the measure", h.m === "usd" && h.c.join(",") === "ke,jp");
+  check("parseHash falls back to % of GDP and FI, UK, US", JSON.stringify(CM.parseHash("#m=bad", slugs)) === JSON.stringify({ m: "pct", c: ["fi", "uk", "us"] }));
+  check("parseHash caps at 6 countries", CM.parseHash("#c=" + slugs.join(","), slugs).c.length === 6);
+  check("makeHash round trips", CM.makeHash(h) === "#m=usd&c=ke,jp" && JSON.stringify(CM.parseHash(CM.makeHash(h), slugs)) === JSON.stringify(h));
+  /* axis helpers */
+  const tk = SPc.ticks(0, 118000, 4);
+  check("ticks: round steps from 0", tk[0] === 0 && tk.every(function (t, i) { return i === 0 || t > tk[i - 1]; }) && tk.length >= 3, tk.join(","));
+  const nd = SPc.nudge([100, 104, 106, 200], 12);
+  check("nudge keeps end labels at least 12 px apart", nd.slice().sort(function (a, b) { return a - b; }).every(function (v, i, a) { return i === 0 || v - a[i - 1] >= 11.999; }), nd.join(","));
+  /* readout, summary, table, notes */
+  const lnsP = CM.lines(doc, "public", { m: "pct", c: ["fi", "uk", "us"] });
+  check("readout names every shown country, 'no data' before the US series starts", /^1995: Finland [0-9.]+% · UK [0-9.]+% · US no data$/.test(CM.readout(lnsP, 1995, "pct")), CM.readout(lnsP, 1995, "pct"));
+  check("summary names each country with its first and last official year", /Finland: 1980 .* to 2025 .*UK: .*US: 2001 /.test(CM.summary(lnsP, "public", "pct")));
+  const tb = CM.table(lnsP, "public", "pct");
+  check("table has one column per shown country plus the year", (tb.match(/<th scope="col">/g) || []).length === 4);
+  const lnsK = CM.lines(doc, "private", { m: "pct", c: ["fi", "ke"] });
+  check("Kenya private line is dotted with the substitute warning", lnsK[1].dotted && /Substitute source/.test(lnsK[1].warn) && /Kenya: IMF Global Debt Database/.test(CM.notes(doc, "private", { m: "pct", c: ["fi", "ke"] }, lnsK).join(" ")));
+  check("USD notes say no inflation adjustment", /Not adjusted for inflation/.test(CM.notes(doc, "public", { m: "usd", c: ["fi"] }, CM.lines(doc, "public", { m: "usd", c: ["fi"] })).join(" ")));
+  check("compare.js uses no storage or cookies", !/localStorage|sessionStorage|document\.cookie|indexedDB/.test(String(cmpSrc)));
+  /* page */
+  const cp = fs.readFileSync(path.join(root, "debt-clock", "compare", "index.html"), "utf8");
+  check("compare page: two chart boxes, public and private", cp.indexOf('id="cx-public"') !== -1 && cp.indexOf('id="cx-private"') !== -1);
+  check("compare page loads spark.js then compare.js", cp.indexOf("/debt-clock/spark.js") !== -1 && cp.indexOf("/debt-clock/spark.js") < cp.indexOf("/debt-clock/compare.js"));
+  check("compare page has the read counter slug", /data-slug="debt-clock"/.test(cp) && CC.pageSlugs(root).indexOf("debt-clock") !== -1);
+  check("compare page has a data table control per chart", (cp.match(/Show data table/g) || []).length === 2);
+  check("compare page lists 11 country checkboxes", (cp.match(/type="checkbox"/g) || []).length === 11);
+  check("compare page has no figures in the markup before JS (no digits in chart boxes)", !/id="cx-public"[^>]*>[^<]*\d/.test(cp));
+  check("sitemap lists /debt-clock/compare/", fs.readFileSync(path.join(root, "sitemap.xml"), "utf8").indexOf("/debt-clock/compare/") !== -1);
+  check("hub links to /debt-clock/compare/", fs.readFileSync(path.join(root, "debt-clock", "index.html"), "utf8").indexOf('href="/debt-clock/compare/"') !== -1);
+  check("each country page links to /debt-clock/compare/", slugs.every(function (sl) { return fs.readFileSync(path.join(root, "debt-clock", sl, "index.html"), "utf8").indexOf('href="/debt-clock/compare/"') !== -1; }));
+  /* fail loudly */
+  const os = require("os");
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "dc-cmp-"));
+  try {
+    const src = path.join(root, "scripts", "debt-clock", "samples");
+    fs.readdirSync(src).filter(function (f) { return /\.json$/.test(f) && f !== "compare.json"; }).forEach(function (f) { fs.copyFileSync(path.join(src, f), path.join(tmp, f)); });
+    fs.mkdirSync(path.join(tmp, "history"));
+    fs.readdirSync(path.join(src, "history")).forEach(function (f) { fs.copyFileSync(path.join(src, "history", f), path.join(tmp, "history", f)); });
+    let msg = "";
+    try { B.load(tmp); } catch (e) { msg = e.message; }
+    check("build fails when compare.json is missing", /compare\.json is missing/.test(msg), msg);
+    const bad = JSON.parse(JSON.stringify(doc));
+    delete bad.series.private_pct.se;
+    fs.writeFileSync(path.join(tmp, "compare.json"), JSON.stringify(bad));
+    msg = "";
+    try { B.load(tmp); } catch (e) { msg = e.message; }
+    check("build fails when a country is missing from a series", /private_pct se: missing/.test(msg), msg);
+    const bad2 = JSON.parse(JSON.stringify(doc));
+    const fiP = bad2.series.public_pct.fi; fiP.values[+fiP.last_official - fiP.start] += 1;
+    fs.writeFileSync(path.join(tmp, "compare.json"), JSON.stringify(bad2));
+    msg = "";
+    try { B.load(tmp); } catch (e) { msg = e.message; }
+    check("build fails when public % of GDP differs from the card", /public_pct fi: .* differs from the card/.test(msg), msg);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });   /* only the folder made above */
+  }
+})();
+
 if (failed) { console.error(failed + " failed"); process.exit(1); }
 console.log("All debt clock tests passed.");

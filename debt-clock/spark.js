@@ -208,7 +208,59 @@
         '</caption><thead><tr><th scope="col">Period</th><th scope="col">Value</th><th scope="col">Status</th></tr></thead><tbody>' + rows + "</tbody></table>";
     }).join("");
   }
-  var api = { SCHEMA: SCHEMA, fy: fy, period: period, xOf: xOf, amount: amount, validate: validate, ends: ends, plan: plan, summary: summary, path: path, scales: scales, svg: svg, picks: picks, readout: readout, idle: idle, tables: tables, mount: mount, now: now, redraw: redraw, foreign: foreign };
+
+  /* ---------------- comparison chart (Stage C, /debt-clock/compare/) ---------------- */
+  /* Okabe-Ito colours, each at least 3:1 against the page background #1d2021 (tested). */
+  var PAL = ["#E69F00", "#56B4E9", "#009E73", "#F0E442", "#CC79A7", "#D55E00"];
+  function ticks(lo, hi, n) {
+    var raw = (hi - lo || 1) / n, mag = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), f = raw / mag, out = [];
+    var step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * mag;
+    for (var t = Math.ceil(lo / step) * step; t <= hi + step * 1e-9; t += step) out.push(+t.toFixed(9));
+    return out;
+  }
+  /* End labels closer than `gap` px are pushed apart, keeping their order. */
+  function nudge(ys, gap) {
+    var o = ys.map(function (y, i) { return { y: y, i: i }; }).sort(function (a, b) { return a.y - b.y; }), r = [];
+    for (var k = 1; k < o.length; k++) if (o[k].y - o[k - 1].y < gap) o[k].y = o[k - 1].y + gap;
+    o.forEach(function (e) { r[e.i] = e.y; });
+    return r;
+  }
+  /* lines: [{label, color, dotted, pts: [{x: year, v, proj}]}] -> {html, x0, x1, px(year), year(px)} */
+  function multi(lines, w, h, fy) {
+    var L = 46, R = 70, T = 8, B = 22, vs = [], x0 = Infinity, x1 = -Infinity, o = "";
+    lines.forEach(function (ln) { ln.pts.forEach(function (p) { if (p.v !== null) { vs.push(p.v); x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); } }); });
+    if (!vs.length) return { html: "", x0: 0, x1: 0 };
+    var top = Math.max.apply(null, vs), yt = ticks(Math.min(0, Math.min.apply(null, vs)), top, 4);
+    if (yt[yt.length - 1] < top && yt.length > 1) yt.push(+(2 * yt[yt.length - 1] - yt[yt.length - 2]).toFixed(9));
+    var lo = yt[0], hi = yt[yt.length - 1];
+    if (x1 === x0) x1 += 1;
+    var sx = function (x) { return L + (x - x0) / (x1 - x0) * (w - L - R); }, sy = function (v) { return T + (hi - v) / (hi - lo || 1) * (h - T - B); };
+    yt.forEach(function (t) {
+      o += '<line class="cx-grid" x1="' + L + '" x2="' + (w - R) + '" y1="' + sy(t).toFixed(1) + '" y2="' + sy(t).toFixed(1) + '"/><text class="cx-ax" x="' + (L - 6) + '" y="' + (sy(t) + 4).toFixed(1) + '" text-anchor="end">' + esc(fy(t)) + "</text>";
+    });
+    ticks(x0, x1, w < 500 ? 4 : 8).filter(function (t) { return t % 1 === 0; }).forEach(function (t) {
+      o += '<text class="cx-ax" x="' + sx(t).toFixed(1) + '" y="' + (h - 6) + '" text-anchor="middle">' + t + "</text>";
+    });
+    var ends = [];
+    lines.forEach(function (ln) {
+      var solid = ln.pts.filter(function (p) { return !p.proj; }), pr = ln.pts.filter(function (p) { return p.proj; }), last = null;
+      solid.forEach(function (p) { if (p.v !== null) last = p; });
+      var st = ' style="stroke:' + ln.color + '"';
+      o += '<path class="cx-line' + (ln.dotted ? " cx-dot" : "") + '"' + st + ' d="' + path(solid, sx, sy) + '"/>';
+      if (pr.length && last) o += '<path class="cx-line cx-proj"' + st + ' d="' + path([last].concat(pr), sx, sy) + '"/>';
+      var e = pr.length ? pr[pr.length - 1] : last;
+      if (e) ends.push({ ln: ln, p: e });
+    });
+    var ny = nudge(ends.map(function (e) { return sy(e.p.v); }), 12);
+    ends.forEach(function (e, i) {
+      o += '<circle r="3" cx="' + sx(e.p.x).toFixed(1) + '" cy="' + sy(e.p.v).toFixed(1) + '" style="fill:' + e.ln.color + '"/>' +
+        '<text class="cx-lab" x="' + (sx(e.p.x) + 6).toFixed(1) + '" y="' + (ny[i] + 4).toFixed(1) + '" style="fill:' + e.ln.color + '">' + esc(e.ln.label) + "</text>";
+    });
+    o += '<line class="cx-cur" x1="0" x2="0" y1="' + T + '" y2="' + (h - B) + '" visibility="hidden"/>';
+    return { html: o, x0: x0, x1: x1, px: sx,
+      year: function (px) { return Math.max(x0, Math.min(x1, Math.round(x0 + (px - L) / (w - L - R) * (x1 - x0)))); } };
+  }
+  var api = { SCHEMA: SCHEMA, fy: fy, period: period, xOf: xOf, amount: amount, validate: validate, ends: ends, plan: plan, summary: summary, path: path, scales: scales, svg: svg, picks: picks, readout: readout, idle: idle, tables: tables, mount: mount, now: now, redraw: redraw, foreign: foreign, PAL: PAL, ticks: ticks, nudge: nudge, multi: multi };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.DebtClockSpark = api;
 })(this);

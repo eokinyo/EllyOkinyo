@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- consent-head:start (scripts/consent-snippets.js) -->
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('consent', 'default', {'ad_storage': 'denied', 'analytics_storage': 'denied', 'ad_user_data': 'denied', 'ad_personalization': 'denied'});
+</script>
+<!-- Google tag (gtag.js) for G-B32YHK02EX: /consent.js loads it only after Accept -->
+<script src="/consent.js" data-ga="G-B32YHK02EX" defer></script>
+<!-- consent-head:end -->
+<title>Compare countries: debt clock — Elly Okinyo</title>
+<meta name="description" content="Public and private debt over time for up to six of 11 countries, as a share of GDP or in US dollars per person, from official sources.">
+<link rel="canonical" href="https://ellyokinyo.com/debt-clock/compare/">
+<meta property="og:site_name" content="Elly Okinyo">
+<meta property="og:title" content="Compare countries: debt clock">
+<meta property="og:description" content="Public and private debt over time for up to six of 11 countries, as a share of GDP or in US dollars per person, from official sources.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ellyokinyo.com/debt-clock/compare/">
+<meta property="og:image" content="https://ellyokinyo.com/og-image.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/elly.jpg" type="image/jpeg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inconsolata:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/debt-clock/debt-clock.css">
+</head>
+<body>
+<!-- consent-banner:start (scripts/consent-snippets.js) -->
+<div id="consent-banner" class="consent-banner" role="dialog" aria-labelledby="consent-title" aria-describedby="consent-text consent-facts" data-banner-version="2026-12-11-v2" hidden>
+<p id="consent-title" class="consent-title" tabindex="-1">Analytics cookies</p>
+<p id="consent-text">This site uses Google Analytics to count page visits. You can change your choice at any time with Cookie Settings in the footer.</p>
+<p id="consent-facts" class="consent-facts">Analytics measures which pages are opened and how the site is used. No information is used for marketing. <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google privacy policy</a></p>
+<div class="consent-actions"><button type="button" data-consent="reject">Reject</button><button type="button" data-consent="accept">Accept</button></div>
+</div>
+<!-- consent-banner:end -->
+<header class="top">
+  <a class="site-name" href="/">Elly Okinyo</a>
+  <a class="back" href="/">← Home</a>
+</header>
+<main class="wrap" id="top" data-compare>
+<p class="kicker"><a href="/debt-clock/">Debt clock</a> · Compare</p>
+<h1>Compare countries</h1>
+<p class="lede">Public and private debt over time, side by side. Official figures only: each line starts where its source starts and nothing is filled in.</p>
+<div class="controls" id="cx-controls" hidden><div><span class="ctl-label" id="lbl-m">Measure</span><ul class="pills" id="cx-measure" role="group" aria-labelledby="lbl-m"><li><button type="button" class="nav-item" data-m="pct" aria-pressed="true">% of GDP</button></li><li><button type="button" class="nav-item" data-m="usd" aria-pressed="false">USD per person</button></li></ul></div><fieldset class="chips" id="cx-countries"><legend class="ctl-label">Countries <span id="cx-count"></span></legend><label class="chip"><input type="checkbox" name="c" value="fi"><span>Finland</span></label><label class="chip"><input type="checkbox" name="c" value="se"><span>Sweden</span></label><label class="chip"><input type="checkbox" name="c" value="no"><span>Norway</span></label><label class="chip"><input type="checkbox" name="c" value="dk"><span>Denmark</span></label><label class="chip"><input type="checkbox" name="c" value="de"><span>Germany</span></label><label class="chip"><input type="checkbox" name="c" value="fr"><span>France</span></label><label class="chip"><input type="checkbox" name="c" value="it"><span>Italy</span></label><label class="chip"><input type="checkbox" name="c" value="uk"><span>United Kingdom</span></label><label class="chip"><input type="checkbox" name="c" value="us"><span>United States</span></label><label class="chip"><input type="checkbox" name="c" value="jp"><span>Japan</span></label><label class="chip"><input type="checkbox" name="c" value="ke"><span>Kenya</span></label></fieldset></div>
+<p class="sr-only" id="live" role="status" aria-live="polite"></p>
+<section class="cx-sec" aria-labelledby="h-public"><h2 class="h-sub" id="h-public">Public debt</h2>
+<figure class="cx-fig"><div class="cx-box" id="cx-public"><noscript><p class="na-reason">The chart needs JavaScript. The data file is <a href="/debt-clock/data/compare.json">/debt-clock/data/compare.json</a>.</p></noscript></div><figcaption><p class="cx-read" id="cx-public-read" aria-live="polite"></p><div class="cx-notes" id="cx-public-notes"></div></figcaption></figure>
+<details class="hist"><summary>Show data table</summary><div class="cx-tbl" id="cx-public-table" tabindex="0" role="region" aria-label="Public debt, data table"></div></details></section>
+<section class="cx-sec" aria-labelledby="h-private"><h2 class="h-sub" id="h-private">Private debt</h2>
+<figure class="cx-fig"><div class="cx-box" id="cx-private"><noscript><p class="na-reason">The chart needs JavaScript. The data file is <a href="/debt-clock/data/compare.json">/debt-clock/data/compare.json</a>.</p></noscript></div><figcaption><p class="cx-read" id="cx-private-read" aria-live="polite"></p><div class="cx-notes" id="cx-private-notes"></div></figcaption></figure>
+<details class="hist"><summary>Show data table</summary><div class="cx-tbl" id="cx-private-table" tabindex="0" role="region" aria-label="Private debt, data table"></div></details></section>
+<section class="prose" id="sources" aria-labelledby="h-src"><h2 id="h-src">Sources</h2><ul><li>Public debt and exchange rates: International Monetary Fund, World Economic Outlook, October 2026 (general government gross debt; GDP in national currency and in US dollars).</li><li>Private debt: Bank for International Settlements, total credit to the private non-financial sector (households and non-financial companies). Kenya: IMF Global Debt Database.</li><li>Population: United Nations, World Population Prospects 2024, 1 July population.</li></ul><p>Data file: <a href="/debt-clock/data/compare.json">/debt-clock/data/compare.json</a>, with each source’s request address and retrieval date.</p></section>
+</main>
+<footer class="foot">
+  <a href="/debt-clock/">← All countries</a>
+  <span>© 2026 Elly Okinyo · <a href="/">ellyokinyo.com</a></span>
+  <p class="privacy" data-consent-footer>Would you like to change your cookie choice? <button type="button" class="consent-link" data-consent-open>Cookie Settings</button></p>
+</footer>
+<script src="/debt-clock/spark.js" defer></script>
+<script src="/debt-clock/compare.js" defer></script>
+<script src="/counter.js" data-slug="debt-clock" defer></script>
+</body>
+</html>

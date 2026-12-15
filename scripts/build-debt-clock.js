@@ -20,6 +20,7 @@ const path = require("path");
 const S = require("./consent-snippets.js");
 const Core = require("../debt-clock/clock-core.js");
 const Spark = require("../debt-clock/spark.js");
+const Compare = require("../debt-clock/compare.js");
 
 const root = path.resolve(__dirname, "..");
 const SITE = "https://ellyokinyo.com";
@@ -55,7 +56,15 @@ function load(dir) {
     if (herrs.length) throw new Error("history/" + e.file + ": " + herrs.join("; "));
     return { entry: e, data: data, raw: raw, histRaw: histRaw, thin: (data.country.notes || []).length > 0 };
   });
-  return { indexRaw: fs.readFileSync(path.join(dir, "index.json"), "utf8"), countries: countries };
+  /* Comparison file for /debt-clock/compare/ (schema 1.2.0). Missing or inconsistent = build fails. */
+  const cp = path.join(dir, "compare.json");
+  if (!fs.existsSync(cp)) throw new Error("compare.json is missing (run python3 -m debt_clock.compare in scripts/debt-clock)");
+  const compareRaw = fs.readFileSync(cp, "utf8");
+  const cards = {};
+  countries.forEach(function (c) { cards[c.entry.slug] = c.data; });
+  const cerrs = Compare.validate(JSON.parse(compareRaw), cards);
+  if (cerrs.length) throw new Error("compare.json: " + cerrs.join("; "));
+  return { indexRaw: fs.readFileSync(path.join(dir, "index.json"), "utf8"), countries: countries, compareRaw: compareRaw };
 }
 
 function sources(countries) {
@@ -169,6 +178,7 @@ function page(o) {
   ].join("\n");
 }
 
+const COMPARE_LINK = '<p class="cmp-link"><a href="/debt-clock/compare/">Compare countries: public and private debt over time →</a></p>';
 const LEDE = "Public and private debt, country by country. The clocks move between published figures, so every number is an estimate and says where it comes from.";
 
 function hub(countries, src) {
@@ -178,7 +188,7 @@ function hub(countries, src) {
     footLink: ["#top", "← Back to top"],
     body: '<main class="wrap" id="top">\n<p class="kicker">Debt clock</p>\n<h1>Debt clock</h1>\n<p class="lede">' + LEDE + "</p>\n" +
       '<div class="controls">' + combobox(countries, "") + "</div>\n" +
-      '<h2 class="h-sub">All countries</h2>\n' + links(countries, "", false) + "\n" + METHOD_HUB + "\n" + sourcesSection(src) + "\n</main>",
+      '<h2 class="h-sub">All countries</h2>\n' + links(countries, "", false) + "\n" + COMPARE_LINK + "\n" + METHOD_HUB + "\n" + sourcesSection(src) + "\n</main>",
     scripts: '<script src="/debt-clock/combobox.js" defer></script>'
   });
 }
@@ -202,10 +212,41 @@ function countryPage(c, countries) {
       '<noscript><p class="thin-note">The clocks need JavaScript: they are computed in your browser from the data file <a href="/debt-clock/data/' + s + '.json">/debt-clock/data/' + s + ".json</a>.</p></noscript>\n" +
       '<section aria-labelledby="h-clocks"><h2 class="sr-only" id="h-clocks">Debt clocks</h2><div class="grid2 clocks" id="clocks"></div></section>\n' +
       '<h2 class="h-sub" id="h-ind">Indicators</h2>\n<div class="grid2" id="indicators"></div>\n' +
-      '<p class="data-note" id="generated"></p>\n' + METHOD.replace(/SLUG/g, s) + "\n" +
+      '<p class="data-note" id="generated"></p>\n' + COMPARE_LINK + "\n" + METHOD.replace(/SLUG/g, s) + "\n" +
       '<details class="hist" id="history-tables"><summary>History data (tables)</summary><div id="history-body"><p>One table per chart, built from the history data file <a href="/debt-clock/data/history/' + s + '.json">/debt-clock/data/history/' + s + ".json</a>.</p></div></details>\n" +
       sourcesSection(sources([c])) + "\n</main>",
     scripts: '<script src="/debt-clock/combobox.js" defer></script>\n<script src="/debt-clock/clock-core.js" defer></script>\n<script src="/debt-clock/spark.js" defer></script>\n<script src="/debt-clock/clock.js" defer></script>'
+  });
+}
+
+function comparePage(countries) {
+  const chips = countries.map(function (c) {
+    return '<label class="chip"><input type="checkbox" name="c" value="' + c.entry.slug + '"><span>' + esc(c.data.country.name) + "</span></label>";
+  }).join("");
+  function chart(k, title) {
+    return '<section class="cx-sec" aria-labelledby="h-' + k + '"><h2 class="h-sub" id="h-' + k + '">' + title + "</h2>\n" +
+      '<figure class="cx-fig"><div class="cx-box" id="cx-' + k + '"><noscript><p class="na-reason">The chart needs JavaScript. The data file is <a href="/debt-clock/data/compare.json">/debt-clock/data/compare.json</a>.</p></noscript></div>' +
+      '<figcaption><p class="cx-read" id="cx-' + k + '-read" aria-live="polite"></p><div class="cx-notes" id="cx-' + k + '-notes"></div></figcaption></figure>\n' +
+      '<details class="hist"><summary>Show data table</summary><div class="cx-tbl" id="cx-' + k + '-table" tabindex="0" role="region" aria-label="' + title + ', data table"></div></details></section>';
+  }
+  return page({
+    title: "Compare countries: debt clock", url: "/debt-clock/compare/",
+    desc: "Public and private debt over time for up to six of " + countries.length + " countries, as a share of GDP or in US dollars per person, from official sources.",
+    footLink: ["/debt-clock/", "← All countries"],
+    body: '<main class="wrap" id="top" data-compare>\n<p class="kicker"><a href="/debt-clock/">Debt clock</a> · Compare</p>\n<h1>Compare countries</h1>\n' +
+      '<p class="lede">Public and private debt over time, side by side. Official figures only: each line starts where its source starts and nothing is filled in.</p>\n' +
+      '<div class="controls" id="cx-controls" hidden>' +
+      '<div><span class="ctl-label" id="lbl-m">Measure</span><ul class="pills" id="cx-measure" role="group" aria-labelledby="lbl-m">' +
+      '<li><button type="button" class="nav-item" data-m="pct" aria-pressed="true">% of GDP</button></li><li><button type="button" class="nav-item" data-m="usd" aria-pressed="false">USD per person</button></li></ul></div>' +
+      '<fieldset class="chips" id="cx-countries"><legend class="ctl-label">Countries <span id="cx-count"></span></legend>' + chips + "</fieldset></div>\n" +
+      '<p class="sr-only" id="live" role="status" aria-live="polite"></p>\n' +
+      chart("public", "Public debt") + "\n" + chart("private", "Private debt") + "\n" +
+      '<section class="prose" id="sources" aria-labelledby="h-src"><h2 id="h-src">Sources</h2><ul>' +
+      "<li>Public debt and exchange rates: International Monetary Fund, World Economic Outlook, October 2026 (general government gross debt; GDP in national currency and in US dollars).</li>" +
+      "<li>Private debt: Bank for International Settlements, total credit to the private non-financial sector (households and non-financial companies). Kenya: IMF Global Debt Database.</li>" +
+      "<li>Population: United Nations, World Population Prospects 2024, 1 July population.</li>" +
+      '</ul><p>Data file: <a href="/debt-clock/data/compare.json">/debt-clock/data/compare.json</a>, with each source\u2019s request address and retrieval date.</p></section>\n</main>',
+    scripts: '<script src="/debt-clock/spark.js" defer></script>\n<script src="/debt-clock/compare.js" defer></script>'
   });
 }
 
@@ -225,8 +266,10 @@ function plan(o) {
   d.countries.forEach(function (c) { files["debt-clock/data/" + c.entry.file] = c.raw; files["debt-clock/data/history/" + c.entry.file] = c.histRaw; });
   files["debt-clock/index.html"] = hub(d.countries, sources(d.countries));
   d.countries.forEach(function (c) { files["debt-clock/" + c.entry.slug + "/index.html"] = countryPage(c, d.countries); });
+  files["debt-clock/data/compare.json"] = d.compareRaw;
+  files["debt-clock/compare/index.html"] = comparePage(d.countries);
   const sm = path.join(root, "sitemap.xml");
-  files["sitemap.xml"] = sitemapWith(fs.readFileSync(sm, "utf8"), ["/debt-clock/"].concat(d.countries.map(function (c) { return "/debt-clock/" + c.entry.slug + "/"; })));
+  files["sitemap.xml"] = sitemapWith(fs.readFileSync(sm, "utf8"), ["/debt-clock/", "/debt-clock/compare/"].concat(d.countries.map(function (c) { return "/debt-clock/" + c.entry.slug + "/"; })));
   return files;
 }
 
