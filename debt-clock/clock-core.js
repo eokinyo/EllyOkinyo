@@ -159,14 +159,16 @@
   }
 
   /* Money stock card (public or private debt): total, then per person. */
+  /* Chart slot, filled by spark.js once the history file has loaded; stays empty if it does not. */
+  function spark(id) { return '<div class="spark" data-spark="' + id + '"></div>'; }
   function stockCard(key, v) {
     var d = v.data;
     if (isGap(d)) return naCard(v.label || key, d);
     /* As-of date and source once per card; the per-person number keeps its own small Estimate tag. */
     return '<article class="card clock" data-var="' + key + '"><div class="card-title"><span>' + esc(v.label) + "</span></div>" +
-      tickSpan(key + ".total", "big") + meta(v, asOfStock(d.total), isStatic(d.total)) +
+      tickSpan(key + ".total", "big") + meta(v, asOfStock(d.total), isStatic(d.total)) + spark(key + ".total") +
       '<div class="sub-block"><span class="sub-label">' + esc(v.label) + " per person</span>" +
-      '<span class="pp-line">' + tickSpan(key + ".per_person", "mid") + '<span class="badge-status badge-small">Estimate</span></span></div></article>';
+      '<span class="pp-line">' + tickSpan(key + ".per_person", "mid") + '<span class="badge-status badge-small">Estimate</span></span>' + spark(key + ".per_person") + "</div></article>";
   }
   /* Yearly counter; a negative full-year figure flips the label and counts up the absolute value (Rauta, 11 Dec). */
   var FLIP = { deficit: "Budget surplus this year", net_interest: "Net interest received this year" };
@@ -180,7 +182,7 @@
     var method = "Yearly counter: starts at zero on 1 January " + esc(d.counter_year) + " (UTC) and grows evenly to the full-year figure, " +
       (BASIS[t1.basis] || esc(t1.basis)) + ".";
     return '<article class="card" data-var="' + key + '"><div class="card-title">' + esc(counterLabel(key, v)) + "</div>" +
-      tickSpan(key + ".total", "big ind") + meta(v, "Full-year figure for " + esc(t1.period), false) + "</article>";
+      tickSpan(key + ".total", "big ind") + meta(v, "Full-year figure for " + esc(t1.period), false) + spark(key + ".total") + "</article>";
   }
   /* Static ratio with its projection beside it. */
   function ratioCard(key, v, title, transform, unit) {
@@ -193,7 +195,7 @@
     return '<article class="card" data-var="' + key + '"><div class="card-title">' + esc(title || v.label) + "</div>" +
       '<span class="big ind">' + main + '<span class="unit' + (unit.pct ? " pct" : "") + '">' + esc(unit.text) + "</span></span>" +
       '<p class="proj">' + proj + "</p>" +
-      meta(v, asOfStock(s), true) + "</article>";
+      meta(v, asOfStock(s), true) + spark(key) + "</article>";
   }
   function staticCard(key, v, title, transform, unit, method) {
     var d = v.data;
@@ -201,7 +203,7 @@
     var p = d.latest, f = transform || function (x) { return x; };
     return '<article class="card" data-var="' + key + '"><div class="card-title">' + esc(title) + "</div>" +
       '<span class="big ind">' + fmt(f(p.value), 1) + '<span class="unit">' + esc(unit) + "</span></span>" +
-      meta(v, "Figure for " + esc(p.period) + " (" + esc(p.status) + ")", true) + "</article>";
+      meta(v, "Figure for " + esc(p.period) + " (" + esc(p.status) + ")", true) + spark(key) + "</article>";
   }
 
   /* "Each figure in detail": one collapsed disclosure per figure, with the

@@ -6,7 +6,8 @@
      node scripts/build-debt-clock.js --check          write nothing; exit 1 if
                                                        pages, data or sitemap are stale
 
-   Data: index.json plus one <slug>.json per country, schema 1.1.0
+   Data: index.json plus one <slug>.json per country, schema 1.1.0, and one
+   history/<slug>.json per country for the sparklines, schema 1.2.0 (additive).
    (scripts/debt-clock/schema/). Default source: scripts/debt-clock/samples
    (Luku's files, PR #36) until the weekly pipeline (#144) writes its own.
    The files are copied byte for byte to debt-clock/data/, which the browser reads.
@@ -18,6 +19,7 @@ const fs = require("fs");
 const path = require("path");
 const S = require("./consent-snippets.js");
 const Core = require("../debt-clock/clock-core.js");
+const Spark = require("../debt-clock/spark.js");
 
 const root = path.resolve(__dirname, "..");
 const SITE = "https://ellyokinyo.com";
@@ -44,7 +46,14 @@ function load(dir) {
     const errs = Core.validate(data);
     if (errs.length) throw new Error(e.file + ": " + errs.join("; "));
     if (data.country.slug !== e.slug) throw new Error(e.file + ": country.slug is " + data.country.slug);
-    return { entry: e, data: data, raw: raw, thin: (data.country.notes || []).length > 0 };
+    /* History file for the sparklines (schema 1.2.0, additive). Missing or inconsistent = build fails. */
+    const hp = path.join(dir, "history", e.file);
+    if (!fs.existsSync(hp)) throw new Error("history/" + e.file + " is missing (run python3 -m debt_clock.history in scripts/debt-clock)");
+    const histRaw = fs.readFileSync(hp, "utf8");
+    const hist = JSON.parse(histRaw);
+    const herrs = Spark.validate(hist, e.slug).concat(Spark.ends(hist, data));
+    if (herrs.length) throw new Error("history/" + e.file + ": " + herrs.join("; "));
+    return { entry: e, data: data, raw: raw, histRaw: histRaw, thin: (data.country.notes || []).length > 0 };
   });
   return { indexRaw: fs.readFileSync(path.join(dir, "index.json"), "utf8"), countries: countries };
 }
@@ -101,7 +110,9 @@ const METHOD =
   "<p><strong>Currency.</strong> The default is each country’s national currency. EUR and USD use the European Central Bank reference rate, shown under the toggle with its date.</p>\n" +
   "<p><strong>Motion.</strong> If your device asks for reduced motion, the clocks do not tick; use the button above to start or stop them at any time. Screen readers get a plain-text value for each clock.</p>\n" +
   "<p>Figures marked Estimate are the author’s calculations from the sources listed.</p>\n" +
-  '<div id="detail-country">\n<h3 class="h-sub2">Figures that do not move</h3>\n<div id="static-list"><noscript>Needs JavaScript.</noscript></div>\n' +
+  '<div id="detail-country">\n' +
+  "<p><strong>Charts.</strong> Under each figure a small chart shows its official history in the national currency, from the source named under it. The solid line joins the official figures. The dashed end is the path the clock follows to its next target, and the dot marks now; it stops when ticking is paused. A figure that does not move shows a dot at its latest official value. Tap or drag on a chart, or use the arrow keys, to read one period. Nothing is filled in: each chart starts where its source starts.</p>\n" +
+  '<h3 class="h-sub2">Figures that do not move</h3>\n<div id="static-list"><noscript>Needs JavaScript.</noscript></div>\n' +
   '<h3 class="h-sub2">Each figure in detail</h3>\n<div id="each-figure"><noscript>Needs JavaScript. The data file is <a href="/debt-clock/data/SLUG.json">/debt-clock/data/SLUG.json</a>.</noscript></div>\n</div>\n' +
   "</section>";
 const METHOD_HUB = METHOD.replace(/\n<div id="detail-country">[\s\S]*?<\/div>\n<\/section>/, "\n</section>");
@@ -191,8 +202,10 @@ function countryPage(c, countries) {
       '<noscript><p class="thin-note">The clocks need JavaScript: they are computed in your browser from the data file <a href="/debt-clock/data/' + s + '.json">/debt-clock/data/' + s + ".json</a>.</p></noscript>\n" +
       '<section aria-labelledby="h-clocks"><h2 class="sr-only" id="h-clocks">Debt clocks</h2><div class="grid2 clocks" id="clocks"></div></section>\n' +
       '<h2 class="h-sub" id="h-ind">Indicators</h2>\n<div class="grid2" id="indicators"></div>\n' +
-      '<p class="data-note" id="generated"></p>\n' + METHOD.replace(/SLUG/g, s) + "\n" + sourcesSection(sources([c])) + "\n</main>",
-    scripts: '<script src="/debt-clock/combobox.js" defer></script>\n<script src="/debt-clock/clock-core.js" defer></script>\n<script src="/debt-clock/clock.js" defer></script>'
+      '<p class="data-note" id="generated"></p>\n' + METHOD.replace(/SLUG/g, s) + "\n" +
+      '<details class="hist" id="history-tables"><summary>History data (tables)</summary><div id="history-body"><p>One table per chart, built from the history data file <a href="/debt-clock/data/history/' + s + '.json">/debt-clock/data/history/' + s + ".json</a>.</p></div></details>\n" +
+      sourcesSection(sources([c])) + "\n</main>",
+    scripts: '<script src="/debt-clock/combobox.js" defer></script>\n<script src="/debt-clock/clock-core.js" defer></script>\n<script src="/debt-clock/spark.js" defer></script>\n<script src="/debt-clock/clock.js" defer></script>'
   });
 }
 
@@ -209,7 +222,7 @@ function plan(o) {
   const d = load(o.data);
   const files = {};
   files["debt-clock/data/index.json"] = d.indexRaw;
-  d.countries.forEach(function (c) { files["debt-clock/data/" + c.entry.file] = c.raw; });
+  d.countries.forEach(function (c) { files["debt-clock/data/" + c.entry.file] = c.raw; files["debt-clock/data/history/" + c.entry.file] = c.histRaw; });
   files["debt-clock/index.html"] = hub(d.countries, sources(d.countries));
   d.countries.forEach(function (c) { files["debt-clock/" + c.entry.slug + "/index.html"] = countryPage(c, d.countries); });
   const sm = path.join(root, "sitemap.xml");

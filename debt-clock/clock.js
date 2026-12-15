@@ -4,7 +4,7 @@
    storage: the currency choice lasts for this page view only. */
 (function () {
   "use strict";
-  var C = window.DebtClockCore;
+  var C = window.DebtClockCore, SP = window.DebtClockSpark;
   var main = document.querySelector("main[data-country]");
   if (!main || !C) return;
   var slug = main.getAttribute("data-country");
@@ -25,6 +25,7 @@
     var fx = state.data.fx;
     Object.keys(state.figs).forEach(function (id) {
       var f = state.figs[id], r = C.valueOf(f, now);
+      if (state.hist && f.kind === "series") SP.now(id, r.value, r.state, now);
       var v = C.convert(r.value, fx, state.cur);
       var el = document.querySelector('[data-fig="' + id + '"]');
       if (!el) return;
@@ -105,6 +106,7 @@
     rateNote();
     paint(Date.now(), true);
     fit();
+    if (state.hist) SP.foreign(c !== "national");
     $("live").textContent = "Figures now in " + C.code(state.data.fx, c) + ".";
   }
   function sync() {
@@ -135,6 +137,27 @@
     $("controls").hidden = false;
     fit();
     sync();
+    history(data);
+  }
+  /* Sparklines: the history file loads after the country file, so the numbers never wait for it.
+     If it is missing or invalid, the chart slots stay empty and nothing else changes. */
+  function history(data) {
+    if (!SP || !$("history-body")) return;
+    fetch("/debt-clock/data/history/" + encodeURIComponent(slug) + ".json", { credentials: "omit" })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (h) {
+        if (SP.validate(h, slug).length || SP.ends(h, data).length) throw new Error("history file does not match");
+        state.hist = h;
+        SP.mount(h, data, data.country.name);
+        if (state.cur !== "national") SP.foreign(true);
+        paint(Date.now(), false);
+        var box = $("history-tables");
+        box.hidden = false;
+        box.addEventListener("toggle", function () {
+          if (box.open && !box.getAttribute("data-done")) { $("history-body").innerHTML = SP.tables(h, data); box.setAttribute("data-done", "1"); }
+        });
+      })
+      .catch(function () {});
   }
 
   $("cur-pills").addEventListener("click", function (e) {
@@ -142,7 +165,7 @@
     if (b) setCurrency(b.getAttribute("data-curopt"));
   });
   $("pause").addEventListener("click", function () { state.paused = !state.paused; sync(); });
-  window.addEventListener("resize", function () { if (state.data) fit(); });
+  window.addEventListener("resize", function () { if (state.data) fit(); if (state.hist) SP.redraw(); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (state.data) fit(); });
   document.addEventListener("visibilitychange", function () { if (state.data) sync(); });
   if (motion && motion.addEventListener) motion.addEventListener("change", function () { state.paused = motion.matches; if (state.data) sync(); });

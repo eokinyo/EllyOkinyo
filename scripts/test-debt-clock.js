@@ -193,5 +193,76 @@ slugs.forEach(function (sl) {
 });
 check("debt-clock.css has no fig-method rule", fs.readFileSync(path.join(root, "debt-clock", "debt-clock.css"), "utf8").indexOf(".fig-method") === -1);
 
+/* Stage B: sparklines (spark.js + data/history/<slug>.json) */
+const SP = require("../debt-clock/spark.js");
+const zlib = require("zlib");
+const sparkSrc = fs.readFileSync(path.join(root, "debt-clock", "spark.js"));
+const sparkGz = zlib.gzipSync(sparkSrc, { level: 9 }).length;
+check("spark.js is at most 8 KB gzipped (Elly's switch rule; uPlot otherwise) [" + sparkGz + " bytes]", sparkGz <= 8192, sparkGz);
+check("spark.js uses no storage, cookies, eval or network of its own", !/localStorage|sessionStorage|document\.cookie|eval\(|new Function|fetch\(|XMLHttpRequest/.test(String(sparkSrc)));
+function hist(sl) { return JSON.parse(fs.readFileSync(path.join(dataDir, "history", sl + ".json"), "utf8")); }
+slugs.forEach(function (sl) {
+  const hp = path.join(dataDir, "history", sl + ".json"), raw = fs.readFileSync(hp);
+  const h = JSON.parse(raw), d = load(sl);
+  check(sl + ": history file validates and every series ends at the card's official figure", SP.validate(h, sl).length === 0 && SP.ends(h, d).length === 0, SP.validate(h, sl).concat(SP.ends(h, d)).join("; "));
+  check(sl + ": history copied byte for byte from the pipeline samples", raw.equals(fs.readFileSync(path.join(root, "scripts", "debt-clock", "samples", "history", sl + ".json"))));
+  check(sl + ": history file at most 8 KB gzipped", zlib.gzipSync(raw, { level: 9 }).length <= 8192);
+  ["public_debt.total", "private_debt.total"].forEach(function (k) {
+    const it = SP.plan(h, d, k), s = h.series[k], last = it.pts[it.pts.length - 1];
+    const t0 = d.variables[k.split(".")[0]].data.total.t0;
+    check(sl + " " + k + ": solid line ends at x = t0 anchor and y = t0 value", Math.abs(last.x - SP.fy(Date.parse(t0.anchor))) < 1e-9 && Math.abs(last.v - t0.value) <= Math.abs(t0.value) * 1e-5, last.x + " vs " + SP.fy(Date.parse(t0.anchor)));
+    const svg = SP.svg(it, 296, d.country.name);
+    check(sl + " " + k + ": chart is role=img with a text label naming the country and years", /role="img"/.test(svg) && svg.indexOf('aria-label="' + d.country.name) !== -1 && svg.indexOf(s.start.slice(0, 4)) !== -1);
+    check(sl + " " + k + ": dashed walk only when the figure moves", (svg.indexOf("sp-walk") !== -1) === it.moving);
+  });
+  const hasPc = !!h.series["pension_contributions.total"];
+  check(sl + ": pension contributions chart only where ETK history exists (Finland)", hasPc === (sl === "fi"));
+  const pages = fs.readFileSync(path.join(root, "debt-clock", sl, "index.html"), "utf8");
+  check(sl + ": page loads spark.js before clock.js and has one History data (tables) section",
+    pages.indexOf("/debt-clock/spark.js") !== -1 && pages.indexOf("/debt-clock/spark.js") < pages.indexOf("/debt-clock/clock.js") && (pages.match(/History data \(tables\)/g) || []).length === 1);
+});
+check("hub page has no charts or history section", fs.readFileSync(path.join(root, "debt-clock", "index.html"), "utf8").indexOf("spark") === -1);
+check("US public debt history starts in 2001 (one source, no back-fill)", hist("us").series["public_debt.total"].start === "2001");
+const keP = SP.plan(hist("ke"), load("ke"), "private_debt.total");
+check("Kenya private debt: GDD substitute, static, warning shown on the chart", hist("ke").series["private_debt.total"].sources.join() === "gdd" && !keP.moving && /Substitute source/.test(keP.warn) && /Substitute source/.test(SP.summary(keP, "Kenya")));
+const noP = SP.plan(hist("no"), load("no"), "public_debt.total");
+check("Norway public debt (static figure): no dashed walk, dot at the latest official point", !noP.moving && !noP.target && SP.svg(noP, 296, "Norway").indexOf("sp-walk") === -1);
+const ukH = hist("uk"), ukD = load("uk");
+const dep = SP.plan(ukH, ukD, "old_age_dependency");
+check("dependency chart: UN projection years drawn dashed, ends at the card's 2026 figure", dep.pts.filter(function (x) { return x.proj; }).length === 3 && Math.abs(dep.pts[dep.pts.length - 1].v - 100 / ukD.variables.old_age_dependency.data.latest.value) < 1e-3);
+const cnt = SP.plan(ukH, ukD, "deficit.total");
+check("counter chart: dashed to this year's full-year figure, dot fixed (not ticking)", !cnt.moving && cnt.target && cnt.target.v === ukD.variables.deficit.data.total.t1.value);
+check("readout reads like '2008: GBP 600 bn'", /^2008: GBP [0-9,.]+ (bn|tn)$/.test(SP.readout(SP.plan(ukH, ukD, "public_debt.total"), SP.plan(ukH, ukD, "public_debt.total").pts.filter(function (x) { return x.p === "2008"; })[0])));
+check("negative full-year figures read as surplus, never with a minus sign", SP.amount("deficit.total", -5e11, "NOK") === "surplus NOK 500 bn" && SP.amount("net_interest.total", -2e9, "NOK") === "received NOK 2.0 bn");
+check("path breaks at a gap (null is never bridged)", (SP.path([{ x: 0, v: 1 }, { x: 1, v: null }, { x: 2, v: 2 }], function (x) { return x; }, function (v) { return v; }).match(/M/g) || []).length === 2);
+check("quarterly x: 2026-Q2 ends at 1 July 2026, the private debt anchor", Math.abs(SP.xOf({ freq: "Q", start: "2026-Q2" }, 0) - SP.fy(Date.UTC(2026, 6, 1))) < 1e-12 && SP.period({ freq: "Q", start: "1945-Q4" }, 1) === "1946-Q1");
+/* fail loudly: a missing or inconsistent history file stops the build */
+(function () {
+  const os = require("os");
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "dc-hist-"));
+  try {
+    const src = path.join(root, "scripts", "debt-clock", "samples");
+    fs.readdirSync(src).filter(function (f) { return /\.json$/.test(f); }).forEach(function (f) { fs.copyFileSync(path.join(src, f), path.join(tmp, f)); });
+    fs.mkdirSync(path.join(tmp, "history"));
+    slugs.filter(function (sl) { return sl !== "fi"; }).forEach(function (sl) { fs.copyFileSync(path.join(src, "history", sl + ".json"), path.join(tmp, "history", sl + ".json")); });
+    let msg = "";
+    try { B.load(tmp); } catch (e) { msg = e.message; }
+    check("build fails when a history file is missing", /history\/fi\.json is missing/.test(msg), msg);
+    const bad = JSON.parse(fs.readFileSync(path.join(src, "history", "fi.json"), "utf8"));
+    bad.series["public_debt.total"].values[bad.series["public_debt.total"].values.length - 1] *= 1.02;
+    fs.writeFileSync(path.join(tmp, "history", "fi.json"), JSON.stringify(bad));
+    msg = "";
+    try { B.load(tmp); } catch (e) { msg = e.message; }
+    check("build fails when a chart's last point differs from the card", /public_debt\.total: ends 2025/.test(msg), msg);
+    bad.series["public_debt.total"].values = [];
+    fs.writeFileSync(path.join(tmp, "history", "fi.json"), JSON.stringify(bad));
+    msg = "";
+    try { B.load(tmp); } catch (e) { msg = e.message; }
+    check("build fails on an empty series", /public_debt\.total: empty or malformed/.test(msg), msg);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });   /* only the folder made above */
+  }
+})();
+
 if (failed) { console.error(failed + " failed"); process.exit(1); }
 console.log("All debt clock tests passed.");

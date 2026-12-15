@@ -131,3 +131,25 @@ html,body{hyphens:none;-webkit-hyphens:none}
 #each-figure .fig-more summary{font-size:15px}
 .fig-static-list{margin:.4em 0 .6em 1.4em;padding:0}
 .fig-static-list strong{color:var(--cream)}
+/* Stage B: sparklines (spark.js). Hand-drawn SVG, national currency only. */
+.spark.on{margin-top:12px;touch-action:pan-y;max-width:100%}
+.sp{display:block;width:100%;height:56px;overflow:visible;outline:none;cursor:crosshair}
+.sp:focus-visible{box-shadow:0 0 0 2px var(--yellow);border-radius:4px}
+.sp-line{fill:none;stroke:var(--cream);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
+.sp-dash{fill:none;stroke:var(--yellow);stroke-width:1.5;stroke-dasharray:3 3}
+.sp-zero{stroke:var(--line);stroke-width:1}
+.sp-dot{fill:var(--yellow)}
+.sp-cur{fill:none;stroke:var(--cream);stroke-width:1.5}
+.sp-cap{display:none;fill:var(--muted);font-size:10px}
+.spark.foreign .sp-cap{display:block}
+.sp-foot{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);line-height:1.4;margin-top:2px}
+.sp-read{flex:1;text-align:center;min-height:2.8em;overflow-wrap:anywhere}
+.sp-warn{margin:6px 0 0;font-size:12px;color:var(--orange);line-height:1.45}
+.hist{margin:24px 0}
+.hist summary{cursor:pointer;color:var(--olive);font-weight:700;min-height:24px}
+.hist summary:hover{color:var(--yellow)}
+#history-body{overflow-x:auto;max-width:100%}
+.hist-table{border-collapse:collapse;margin:16px 0;font-size:13px;color:var(--text)}
+.hist-table caption{text-align:left;color:var(--cream);font-weight:700;padding:0 0 6px;max-width:34em}
+.hist-table th,.hist-table td{border-bottom:1px solid var(--line);padding:3px 12px 3px 0;text-align:left}
+.hist-table td:nth-child(2){text-align:right;font-variant-numeric:tabular-nums}
