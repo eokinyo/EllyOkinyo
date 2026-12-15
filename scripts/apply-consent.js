@@ -4,7 +4,7 @@
      node scripts/apply-consent.js            rewrite pages that differ
      node scripts/apply-consent.js --check    write nothing; exit 1 if a page differs
 
-   Pages: index.html, 404.html, writing/*.html and any HTML under debt-clock/. Safe to run again: marked
+   Pages: index.html, 404.html, economics/index.html, writing/*.html and any HTML under debt-clock/. Safe to run again: marked
    blocks are replaced, never duplicated. For a new article page, copy an
    existing page and run this. Not deployed (scripts/ is in hosting.ignore). */
 const fs = require("fs");
@@ -17,6 +17,7 @@ function pages() {
   const out = ["index.html", "404.html"];
   fs.readdirSync(path.join(root, "writing")).filter(function (f) { return /\.html$/.test(f); }).sort()
     .forEach(function (f) { out.push("writing/" + f); });
+  out.push("economics/index.html");
   /* Any page under debt-clock/ (team-ops #143) gets the same component. */
   (function walk(dir) {
     const abs = path.join(root, dir);

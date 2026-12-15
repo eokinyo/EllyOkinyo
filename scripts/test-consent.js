@@ -160,8 +160,8 @@ const dels = function (name) { return m7.cookieWrites.filter(function (w) { retu
 });
 check("withdrawal leaves no _ga cookie and reloads", m7.cookies.length === 0 && m7.reloads === 1);
 check("banner markup and consent.js carry the same banner version", S.BANNER.indexOf('data-banner-version="' + C.BANNER_VERSION + '"') !== -1 && S.BANNER_VERSION === C.BANNER_VERSION);
-check("banner states provider, purpose, cookie names, lifetime and US transfer",
-  ["Google Ireland Limited", "Measures which pages are opened", "_ga and _ga_B32YHK02EX", "valid for 2 years", "United States (Google LLC)", "Advertising: not used"].every(function (t) { return S.BANNER.indexOf(t) !== -1; }));
+check("banner states the tool, purpose, no marketing use, the Cookie Settings route and links the Google privacy policy",
+  ["This site uses Google Analytics to count page visits", "Cookie Settings in the footer", "Analytics measures which pages are opened", "No information is used for marketing", "https://policies.google.com/privacy"].every(function (t) { return S.BANNER.indexOf(t) !== -1; }));
 
 
 /* 11. Rauta's follow-up review (#145, 11 Dec 21:55): parent paths, storage event across tabs, focus outline, no choice on load */

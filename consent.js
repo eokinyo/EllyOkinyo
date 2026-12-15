@@ -24,7 +24,7 @@
      Other open tabs hear the localStorage change and reload too when the stored
      choice is no longer "accept" while GA runs in that tab. On page load, when no
      valid choice is stored, old _ga* cookies are deleted.
-   - Any element with data-consent-open (the footer "Cookie settings" link)
+   - Any element with data-consent-open (the footer "Cookie Settings" link)
      reopens the banner.
    - The read counter (counter.js) is separate and untouched: it sets no cookie.
    No dependencies. Plain ES5. */
