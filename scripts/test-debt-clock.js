@@ -317,6 +317,7 @@ check("quarterly x: 2026-Q2 ends at 1 July 2026, the private debt anchor", Math.
   check("compare page has no figures in the markup before JS (no digits in chart boxes)", !/id="cx-public"[^>]*>[^<]*\d/.test(cp));
   check("sitemap lists /debt-clock/compare/", fs.readFileSync(path.join(root, "sitemap.xml"), "utf8").indexOf("/debt-clock/compare/") !== -1);
   check("hub links to /debt-clock/compare/", fs.readFileSync(path.join(root, "debt-clock", "index.html"), "utf8").indexOf('href="/debt-clock/compare/"') !== -1);
+  check("Economics hub links to /debt-clock/compare/", fs.readFileSync(path.join(root, "economics", "index.html"), "utf8").indexOf('href="/debt-clock/compare/"') !== -1);
   check("each country page links to /debt-clock/compare/", slugs.every(function (sl) { return fs.readFileSync(path.join(root, "debt-clock", sl, "index.html"), "utf8").indexOf('href="/debt-clock/compare/"') !== -1; }));
   /* fail loudly */
   const os = require("os");
