@@ -65,12 +65,14 @@
 <p><strong>Motion.</strong> If your device asks for reduced motion, the clocks do not tick; use the button above to start or stop them at any time. Screen readers get a plain-text value for each clock.</p>
 <p>Figures marked Estimate are the author’s calculations from the sources listed.</p>
 <div id="detail-country">
+<p><strong>Charts.</strong> Under each figure a small chart shows its official history in the national currency, from the source named under it. The solid line joins the official figures. The dashed end is the path the clock follows to its next target, and the dot marks now; it stops when ticking is paused. A figure that does not move shows a dot at its latest official value. Tap or drag on a chart, or use the arrow keys, to read one period. Nothing is filled in: each chart starts where its source starts.</p>
 <h3 class="h-sub2">Figures that do not move</h3>
 <div id="static-list"><noscript>Needs JavaScript.</noscript></div>
 <h3 class="h-sub2">Each figure in detail</h3>
 <div id="each-figure"><noscript>Needs JavaScript. The data file is <a href="/debt-clock/data/de.json">/debt-clock/data/de.json</a>.</noscript></div>
 </div>
 </section>
+<details class="hist" id="history-tables"><summary>History data (tables)</summary><div id="history-body"><p>One table per chart, built from the history data file <a href="/debt-clock/data/history/de.json">/debt-clock/data/history/de.json</a>.</p></div></details>
 <section class="prose" id="sources" aria-labelledby="h-src">
 <h2 id="h-src">Sources</h2>
 <ul><li>Source: International Monetary Fund, World Economic Outlook, October 2026. <a href="https://www.imf.org/en/Publications/WEO" target="_blank" rel="noopener">https://www.imf.org/en/Publications/WEO</a></li><li>Source: United Nations, Department of Economic and Social Affairs, Population Division, World Population Prospects 2024. <a href="https://population.un.org/wpp/" target="_blank" rel="noopener">https://population.un.org/wpp/</a></li><li>Source: Bank for International Settlements, total credit statistics. <a href="https://data.bis.org/topics/TOTAL_CREDIT" target="_blank" rel="noopener">https://data.bis.org/topics/TOTAL_CREDIT</a></li><li>Source: Finnish Centre for Pensions (ETK), financing of earnings-related pensions. <a href="https://www.etk.fi/en/" target="_blank" rel="noopener">https://www.etk.fi/en/</a></li><li>Source: US Social Security Administration, Office of the Chief Actuary. <a href="https://www.ssa.gov/oact/STATS/" target="_blank" rel="noopener">https://www.ssa.gov/oact/STATS/</a></li><li>Source: Eurostat, government expenditure by function (COFOG), gov_10a_exp. <a href="https://ec.europa.eu/eurostat/databrowser/view/gov_10a_exp/default/table" target="_blank" rel="noopener">https://ec.europa.eu/eurostat/databrowser/view/gov_10a_exp/default/table</a></li><li>Source: European Central Bank, euro foreign exchange reference rates. <a href="https://data-api.ecb.europa.eu/service/data/EXR/D.USD.EUR.SP00.A?lastNObservations=1&amp;format=csvdata" target="_blank" rel="noopener">https://data-api.ecb.europa.eu/service/data/EXR/D.USD.EUR.SP00.A?lastNObservations=1&amp;format=csvdata</a></li></ul>
@@ -84,6 +86,7 @@
 </footer>
 <script src="/debt-clock/combobox.js" defer></script>
 <script src="/debt-clock/clock-core.js" defer></script>
+<script src="/debt-clock/spark.js" defer></script>
 <script src="/debt-clock/clock.js" defer></script>
 <script src="/counter.js" data-slug="debt-clock" defer></script>
 </body>
