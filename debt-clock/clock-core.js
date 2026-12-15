@@ -164,10 +164,9 @@
     if (isGap(d)) return naCard(v.label || key, d);
     /* As-of date and source once per card; the per-person number keeps its own small Estimate tag. */
     return '<article class="card clock" data-var="' + key + '"><div class="card-title"><span>' + esc(v.label) + "</span></div>" +
-      tickSpan(key + ".total", "big") +
+      tickSpan(key + ".total", "big") + meta(v, asOfStock(d.total), isStatic(d.total)) +
       '<div class="sub-block"><span class="sub-label">' + esc(v.label) + " per person</span>" +
-      '<span class="pp-line">' + tickSpan(key + ".per_person", "mid") + '<span class="badge-status badge-small">Estimate</span></span></div>' +
-      meta(v, asOfStock(d.total), isStatic(d.total)) + "</article>";
+      '<span class="pp-line">' + tickSpan(key + ".per_person", "mid") + '<span class="badge-status badge-small">Estimate</span></span></div></article>';
   }
   /* Yearly counter; a negative full-year figure flips the label and counts up the absolute value (Rauta, 11 Dec). */
   var FLIP = { deficit: "Budget surplus this year", net_interest: "Net interest received this year" };
