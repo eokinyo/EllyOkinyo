@@ -100,8 +100,11 @@ const METHOD =
   "<p><strong>Per-person figures</strong> divide the total by the UN population. <strong>Yearly counters</strong> (deficit, interest, pension contributions) start at zero on 1 January and add up the projected annual total across the year so far. A negative yearly figure is shown as a surplus or as interest received, never with a minus sign. <strong>Not available</strong> means no reliable figure exists for that country in the sources used; the page never fills the gap with a guess. A figure that has gone about 18 months without a new official number stops moving and says so.</p>\n" +
   "<p><strong>Currency.</strong> The default is each country’s national currency. EUR and USD use the European Central Bank reference rate, shown under the toggle with its date.</p>\n" +
   "<p><strong>Motion.</strong> If your device asks for reduced motion, the clocks do not tick; use the button above to start or stop them at any time. Screen readers get a plain-text value for each clock.</p>\n" +
-  "<p><strong>Each card</strong> has an “About this figure” section with the definition, notes on scope and every input with its data request and retrieval date.</p>\n" +
+  "<p>Figures marked Estimate are the author’s calculations from the sources listed.</p>\n" +
+  '<div id="detail-country">\n<h3 class="h-sub2">Figures that do not move</h3>\n<div id="static-list"><noscript>Needs JavaScript.</noscript></div>\n' +
+  '<h3 class="h-sub2">Each figure in detail</h3>\n<div id="each-figure"><noscript>Needs JavaScript. The data file is <a href="/debt-clock/data/SLUG.json">/debt-clock/data/SLUG.json</a>.</noscript></div>\n</div>\n' +
   "</section>";
+const METHOD_HUB = METHOD.replace(/\n<div id="detail-country">[\s\S]*?<\/div>\n<\/section>/, "\n</section>");
 
 function sourcesSection(list) {
   return '<section class="prose" id="sources" aria-labelledby="h-src">\n<h2 id="h-src">Sources</h2>\n<ul>' +
@@ -164,7 +167,7 @@ function hub(countries, src) {
     footLink: ["#top", "← Back to top"],
     body: '<main class="wrap" id="top">\n<p class="kicker">Debt clock</p>\n<h1>Debt clock</h1>\n<p class="lede">' + LEDE + "</p>\n" +
       '<div class="controls">' + combobox(countries, "") + "</div>\n" +
-      '<h2 class="h-sub">All countries</h2>\n' + links(countries, "", false) + "\n" + METHOD + "\n" + sourcesSection(src) + "\n</main>",
+      '<h2 class="h-sub">All countries</h2>\n' + links(countries, "", false) + "\n" + METHOD_HUB + "\n" + sourcesSection(src) + "\n</main>",
     scripts: '<script src="/debt-clock/combobox.js" defer></script>'
   });
 }
@@ -188,7 +191,7 @@ function countryPage(c, countries) {
       '<noscript><p class="thin-note">The clocks need JavaScript: they are computed in your browser from the data file <a href="/debt-clock/data/' + s + '.json">/debt-clock/data/' + s + ".json</a>.</p></noscript>\n" +
       '<section aria-labelledby="h-clocks"><h2 class="sr-only" id="h-clocks">Debt clocks</h2><div class="grid2 clocks" id="clocks"></div></section>\n' +
       '<h2 class="h-sub" id="h-ind">Indicators</h2>\n<div class="grid2" id="indicators"></div>\n' +
-      '<p class="data-note" id="generated"></p>\n' + METHOD + "\n" + sourcesSection(sources([c])) + "\n</main>",
+      '<p class="data-note" id="generated"></p>\n' + METHOD.replace(/SLUG/g, s) + "\n" + sourcesSection(sources([c])) + "\n</main>",
     scripts: '<script src="/debt-clock/combobox.js" defer></script>\n<script src="/debt-clock/clock-core.js" defer></script>\n<script src="/debt-clock/clock.js" defer></script>'
   });
 }
