@@ -26,6 +26,13 @@
   }
   /* The last day covered by a period: "2025" -> 31 December 2025. */
   function periodEndText(p) { return p && p.period_end ? day(p.period_end + "T00:00:00Z") : esc(p && p.period); }
+  var SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  /* Card date, short form as in the Stage A wireframe: "31 Dec 2025". */
+  function shortDay(iso) {
+    var d = new Date(iso);
+    return isNaN(d) ? esc(iso) : d.getUTCDate() + " " + SHORT[d.getUTCMonth()] + " " + d.getUTCFullYear();
+  }
+  function shortEnd(p) { return p && p.period_end ? shortDay(p.period_end + "T00:00:00Z") : esc(p && p.period); }
 
   /* Ticking stock: t0 + rate * (now - t0.anchor), clamped to [t0, t1]; static t0 if t1 or the rate is a gap.
      Returns {value, state: "ticking"|"static"|"ended"|"stale", at}. */
@@ -95,11 +102,14 @@
       var u = safeUrl(a.url);
       return u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(a.source_name) + "</a>" : esc(a.source_name);
     });
-    return '<p class="fig-src">Source: ' + (parts.join("; ") || "not stated") + "; author’s calculations.</p>";
+    return '<p class="fig-src">Source: ' + (parts.join(" · ") || "not stated") + "</p>";
   }
-  /* "About this figure": definition, warnings and every input with its request URL. */
-  function details(v) {
-    var h = '<details class="fig-more"><summary>About this figure</summary><p>' + esc(v.definition) + "</p>";
+  /* One entry of "Each figure in detail" (Stage A): the definition, the vintage
+     strings, the scope warnings, the method line and every input. */
+  function details(label, v, method, vintages) {
+    var h = '<details class="fig-more" data-detail="' + esc(v.id || "") + '"><summary>' + esc(label) + "</summary><p>" + esc(v.definition) + "</p>";
+    (vintages || []).forEach(function (t) { h += '<p class="fig-note">Vintage: ' + esc(t) + "</p>"; });
+    if (method) h += '<p class="fig-note">' + method + "</p>";
     (v.warnings || []).forEach(function (w) { h += '<p class="fig-note">' + esc(w.detail) + "</p>"; });
     var ins = (v.data && v.data.inputs) || [];
     if (ins.length) {
@@ -114,20 +124,28 @@
     }
     return h + "</details>";
   }
-  function meta(v, asOfHtml, method) {
-    return '<p class="fig-meta"><span class="badge-status">Estimate</span><span>' + asOfHtml + "</span></p>" +
-      sourceLine(v) + '<p class="fig-method">' + method + "</p>" + details(v);
+  /* Card footer: Estimate tag and one as-of date, then one source line. */
+  function meta(v, asOfHtml, chip) {
+    return '<p class="fig-meta"><span class="badge-status">Estimate</span><span>' + asOfHtml + "</span>" +
+      (chip ? '<span class="chip-static">Static figure</span>' : "") + "</p>" + sourceLine(v);
   }
-  function asOfStock(data, s) {
-    var inp = firstInput(data, s.t0);
-    return "Official as of <time>" + periodEndText(s.t0) + "</time>" + (inp ? " · " + esc(inp.vintage) : "");
+  function asOfStock(s) { return "Official as of <time>" + shortEnd(s.t0) + "</time>"; }
+  function vintagesOf(data, points) {
+    var out = [];
+    points.forEach(function (p) {
+      var i = p && firstInput(data, p);
+      if (i && i.vintage && out.indexOf(i.vintage) === -1) out.push(i.vintage);
+    });
+    return out;
+  }
+  function isStatic(s) { return isGap(s.t1) || isGap(s.rate_per_second); }
+  function staticWhy(s) {
+    var why = !isGap(s.t1) ? s.rate_per_second.null_reason : s.t1.null_reason;
+    return why && why.detail;
   }
   function methodStock(s, kind) {
-    if (isGap(s.t1) || isGap(s.rate_per_second)) {
-      var why = !isGap(s.t1) ? s.rate_per_second.null_reason : s.t1.null_reason;
-      return "Shown static: " + esc(why && why.detail);
-    }
-    return "Moves in a straight line from the official figure for " + esc(s.t0.period) + " toward " + esc(s.t1.period) +
+    if (isStatic(s)) return "Shown static: " + esc(staticWhy(s));
+    return "Interpolated from the official figure for " + esc(s.t0.period) + " toward " + esc(s.t1.period) +
       ", based on " + (BASIS[s.t1.basis] || esc(s.t1.basis)) + "." + (kind === "pp" ? " Divided by the UN population." : "");
   }
 
@@ -144,10 +162,12 @@
   function stockCard(key, v) {
     var d = v.data;
     if (isGap(d)) return naCard(v.label || key, d);
+    /* As-of date and source once per card; the per-person number keeps its own small Estimate tag. */
     return '<article class="card clock" data-var="' + key + '"><div class="card-title"><span>' + esc(v.label) + "</span></div>" +
-      tickSpan(key + ".total", "big") + meta(v, asOfStock(d, d.total), methodStock(d.total)) +
+      tickSpan(key + ".total", "big") +
       '<div class="sub-block"><span class="sub-label">' + esc(v.label) + " per person</span>" +
-      tickSpan(key + ".per_person", "mid") + meta(v, asOfStock(d, d.per_person), methodStock(d.per_person, "pp")) + "</div></article>";
+      '<span class="pp-line">' + tickSpan(key + ".per_person", "mid") + '<span class="badge-status badge-small">Estimate</span></span></div>' +
+      meta(v, asOfStock(d.total), isStatic(d.total)) + "</article>";
   }
   /* Yearly counter; a negative full-year figure flips the label and counts up the absolute value (Rauta, 11 Dec). */
   var FLIP = { deficit: "Budget surplus this year", net_interest: "Net interest received this year" };
@@ -161,7 +181,7 @@
     var method = "Yearly counter: starts at zero on 1 January " + esc(d.counter_year) + " (UTC) and grows evenly to the full-year figure, " +
       (BASIS[t1.basis] || esc(t1.basis)) + ".";
     return '<article class="card" data-var="' + key + '"><div class="card-title">' + esc(counterLabel(key, v)) + "</div>" +
-      tickSpan(key + ".total", "big ind") + meta(v, "Full-year figure for " + esc(t1.period) + (inp ? " · " + esc(inp.vintage) : ""), method) + "</article>";
+      tickSpan(key + ".total", "big ind") + meta(v, "Full-year figure for " + esc(t1.period), false) + "</article>";
   }
   /* Static ratio with its projection beside it. */
   function ratioCard(key, v, title, transform, unit) {
@@ -174,7 +194,7 @@
     return '<article class="card" data-var="' + key + '"><div class="card-title">' + esc(title || v.label) + "</div>" +
       '<span class="big ind">' + main + '<span class="unit' + (unit.pct ? " pct" : "") + '">' + esc(unit.text) + "</span></span>" +
       '<p class="proj">' + proj + "</p>" +
-      meta(v, asOfStock(d, s), "Annual figure; it does not tick.") + "</article>";
+      meta(v, asOfStock(s), true) + "</article>";
   }
   function staticCard(key, v, title, transform, unit, method) {
     var d = v.data;
@@ -182,7 +202,49 @@
     var p = d.latest, f = transform || function (x) { return x; };
     return '<article class="card" data-var="' + key + '"><div class="card-title">' + esc(title) + "</div>" +
       '<span class="big ind">' + fmt(f(p.value), 1) + '<span class="unit">' + esc(unit) + "</span></span>" +
-      meta(v, "Figure for " + esc(p.period) + " (" + esc(p.status) + ") · " + esc((firstInput(d, p) || {}).vintage || ""), method) + "</article>";
+      meta(v, "Figure for " + esc(p.period) + " (" + esc(p.status) + ")", true) + "</article>";
+  }
+
+  /* "Each figure in detail": one collapsed disclosure per figure, with the
+     content that used to sit on the cards. Returns {detail, statics}. */
+  function explain(c) {
+    var V = c.variables, detail = "", statics = [];
+    function add(label, v, method, vintages) {
+      if (isGap(v.data)) return;
+      detail += details(label, v, method, vintages);
+    }
+    ["public_debt", "private_debt"].forEach(function (k) {
+      var v = V[k], d = v.data;
+      if (isGap(d)) return;
+      add(v.label, v, methodStock(d.total), vintagesOf(d, [d.total.t0]));
+      add(v.label + " per person", v, methodStock(d.per_person, "pp"), vintagesOf(d, [d.per_person.t0]));
+      if (isStatic(d.total)) statics.push([v.label + " (and per person)", staticWhy(d.total)]);
+    });
+    ["public_debt_pct_gdp", "pension_spending"].forEach(function (k) {
+      var v = V[k], d = v.data;
+      if (isGap(d)) return;
+      var s = d.series, noProj = isGap(s.t1) && s.t1.null_reason ? " " + esc(s.t1.null_reason.detail) : "";
+      add(v.label, v, "Annual figure; it does not tick." + noProj, vintagesOf(d, [s.t0]));
+      statics.push([v.label, "Annual figure; it does not tick."]);
+    });
+    ["deficit", "net_interest", "pension_contributions"].forEach(function (k) {
+      var v = V[k], d = v.data;
+      if (isGap(d)) return;
+      var t1 = d.total.t1;
+      add(counterLabel(k, v), v, "Yearly counter: starts at zero on 1 January " + esc(d.counter_year) + " (UTC) and grows evenly to the full-year figure, " +
+        (BASIS[t1.basis] || esc(t1.basis)) + ".", vintagesOf(d, [t1]));
+    });
+    var dep = V.old_age_dependency;
+    if (!isGap(dep.data)) {
+      add("Working-age people per person aged 65+", dep, "100 divided by the old-age dependency ratio (" + esc(fmt(dep.data.latest.value, 1)) +
+        " people aged 65+ per 100 aged 15 to 64). Annual figure; it does not tick.", vintagesOf(dep.data, [dep.data.latest]));
+      statics.push(["Working-age people per person aged 65+", "Annual figure; it does not tick."]);
+    }
+    return {
+      detail: detail,
+      statics: statics.length ? '<ul class="fig-static-list">' + statics.map(function (x) { return "<li><strong>" + esc(x[0]) + ":</strong> " + esc(x[1]) + "</li>"; }).join("") + "</ul>"
+        : "<p>Every figure on this page moves.</p>"
+    };
   }
 
   function validate(c) {
@@ -234,7 +296,7 @@
   var api = {
     SCHEMA: SCHEMA, STALE_MS: STALE_MS, isGap: isGap, esc: esc, day: day, seriesAt: seriesAt, counterAt: counterAt,
     currencies: currencies, rateFor: rateFor, code: code, convert: convert, fmt: fmt, words: words,
-    validate: validate, render: render, figures: figures, valueOf: valueOf, counterLabel: counterLabel, periodEndText: periodEndText
+    validate: validate, render: render, explain: explain, figures: figures, valueOf: valueOf, counterLabel: counterLabel, periodEndText: periodEndText
   };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.DebtClockCore = api;

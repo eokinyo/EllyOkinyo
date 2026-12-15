@@ -67,12 +67,24 @@ check("Sweden EUR uses the file's to_eur rate", C.convert(10, se.fx, "eur") === 
 slugs.forEach(function (s) {
   const d = load(s), r = C.render(d), html = r.clocks + r.indicators;
   const figures = (html.match(/class="big|class="mid/g) || []).length;
-  const badges = (html.match(/badge-status">Estimate</g) || []).length;
+  const badges = (html.match(/badge-status(?: badge-small)?">Estimate</g) || []).length;
+  /* Stage A: the as-of date and the linked source sit once per card; per-person figures share their card's */
+  const cardsHtml = html.split('<article class="card').slice(1).filter(function (c) { return c.indexOf('data-na="1"') === -1; });
+  const cards = cardsHtml.length;
   const srcs = (html.match(/class="fig-src">Source: <a href="https:/g) || []).length;
   const asof = (html.match(/class="fig-meta"><span class="badge-status">Estimate<\/span><span>(Official as of|Full-year figure for|Figure for) /g) || []).length;
+  const perCard = cardsHtml.every(function (c) { return c.indexOf('class="fig-src">Source: <a href="https:') !== -1 && /Official as of|Full-year figure for|Figure for/.test(c); });
   const gaps = Object.keys(d.variables).filter(function (k) { return k !== "population" && d.variables[k].data.value === null; }).length;
   const na = (html.match(/state-na">Not available</g) || []).length;
-  check(s + ": every figure has an Estimate badge, an as-of line and a linked source (" + figures + ")", figures > 0 && badges === figures && srcs === figures && asof === figures, [figures, badges, srcs, asof].join("/"));
+  check(s + ": every figure has an Estimate badge; every card has one as-of line and one linked source (" + figures + " figures, " + cards + " cards)",
+    figures > 0 && badges === figures && srcs === cards && asof === cards && perCard, [figures, badges, cards, srcs, asof].join("/"));
+  check(s + ": Stage A: no method line, no disclosure, no vintage, no 'author’s calculations' on the cards",
+    !/fig-method|<details|author’s calculations|IMF\.RES|published 20/.test(html));
+  const ex = C.explain(d);
+  const shown = Object.keys(d.variables).filter(function (k) { return k !== "population" && d.variables[k].data.value !== null; });
+  const pp = ["public_debt", "private_debt"].filter(function (k) { return d.variables[k].data.value !== null; }).length;
+  check(s + ": 'Each figure in detail' has one disclosure per figure with its inputs", (ex.detail.match(/<details class="fig-more"/g) || []).length === shown.length + pp && ex.detail.indexOf("Data request") !== -1);
+
   check(s + ": each gap shows Not available with its reason (" + gaps + ")", na === gaps && (gaps === 0 || /na-reason">[^<]+</.test(html)));
 });
 check("Kenya: pension spending gap reason comes from the file", C.render(ke).indicators.indexOf(C.esc(ke.variables.pension_spending.data.null_reason.detail)) !== -1);
@@ -172,6 +184,14 @@ check("FI hyphenation off", /hyphens:none/.test(fs.readFileSync(path.join(root, 
 const CC = require("./check-counters.js");
 const owner = fs.readFileSync(path.join(root, "scripts", "owner-ui.js"), "utf8");
 check("read counter: check-counters and owner-ui list the same page slug", JSON.stringify(CC.pageSlugs(root)) === '["debt-clock"]' && owner.indexOf('COUNTER_PAGE_SLUGS=["debt-clock"]') !== -1);
+
+/* Stage A: method text moved into "How the clock works", once per page */
+slugs.forEach(function (sl) {
+  const h = fs.readFileSync(path.join(root, "debt-clock", sl, "index.html"), "utf8");
+  check(sl + ": 'straight line' once on the page, detail and static lists present, old sentence gone",
+    (h.match(/straight line/g) || []).length === 1 && h.indexOf('id="each-figure"') !== -1 && h.indexOf('id="static-list"') !== -1 && h.indexOf("About this figure") === -1 && h.indexOf("author’s calculations") !== -1);
+});
+check("debt-clock.css has no fig-method rule", fs.readFileSync(path.join(root, "debt-clock", "debt-clock.css"), "utf8").indexOf(".fig-method") === -1);
 
 if (failed) { console.error(failed + " failed"); process.exit(1); }
 console.log("All debt clock tests passed.");

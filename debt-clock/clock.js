@@ -49,9 +49,19 @@
       big.style.fontSize = "";
       var max = parseFloat(getComputedStyle(big).fontSize);
       var w = big.parentNode.clientWidth - parseFloat(getComputedStyle(big.parentNode).paddingLeft) - parseFloat(getComputedStyle(big.parentNode).paddingRight);
-      var chars = num.textContent.length + 0.42 * C.code(state.data.fx, state.cur).length + 0.6;
-      var px = Math.floor(w / (chars * 0.5 + 0.2));
-      if (px < max) big.style.fontSize = Math.max(px, 16) + "px";
+      /* Measure the real text width at the normal size (the estimate from
+         character counts was off once the web font replaced the fallback). */
+      var unit = big.querySelector(".unit");
+      var need = num.getBoundingClientRect().width + (unit ? unit.getBoundingClientRect().width + (parseFloat(getComputedStyle(unit).marginLeft) || 0) : 0);
+      if (need > w && need > 0) {
+        var px = Math.max(Math.floor(max * w / need), 16);
+        big.style.fontSize = px + "px";
+        /* the unit's margin is in em, so check again and step down while it still wraps
+           (wrapped = the unit starts below the number; its top alone sits lower because it is baseline-aligned) */
+        for (var k = 0; k < 4 && px > 16 && unit && unit.getBoundingClientRect().top >= num.getBoundingClientRect().bottom - 2; k++) {
+          px -= 1; big.style.fontSize = px + "px";
+        }
+      }
     });
   }
   function rateNote() {
@@ -104,6 +114,9 @@
     var notes = data.country.notes || [];
     if (notes.length) { $("thin-text").textContent = notes.join(" "); $("thin").hidden = false; }
     $("generated").textContent = "Data file built " + C.day(data.generated_at) + ".";
+    var ex = C.explain(data);
+    if ($("each-figure")) $("each-figure").innerHTML = ex.detail;
+    if ($("static-list")) $("static-list").innerHTML = ex.statics;
     state.figs = C.figures(data);
     currencyButtons();
     rateNote();
@@ -119,6 +132,7 @@
   });
   $("pause").addEventListener("click", function () { state.paused = !state.paused; sync(); });
   window.addEventListener("resize", function () { if (state.data) fit(); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (state.data) fit(); });
   document.addEventListener("visibilitychange", function () { if (state.data) sync(); });
   if (motion && motion.addEventListener) motion.addEventListener("change", function () { state.paused = motion.matches; if (state.data) sync(); });
 
