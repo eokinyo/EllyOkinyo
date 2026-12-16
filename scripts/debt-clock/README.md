@@ -184,6 +184,44 @@ whose primary source has no rows gets an explicit gap, never another source.
 5. Negative counters (Norway): the counter is clamped in time to [t0.anchor, t1.anchor]. Display rule: never show a minus sign; flip the label ("Budget surplus this year", "Net interest received this year") and count up the absolute value.
 6. Pension contributions follow the spec (Finland and the US only). The OECD Table 29 D61 series from step 1 is kept as a cross-check row.
 
+## Step 2: fetch, validate and write (`python -m debt_clock.pipeline`)
+
+```sh
+python -m debt_clock.pipeline                 # live sources, writes samples/
+python -m debt_clock.pipeline --out DIR       # write somewhere else
+python -m debt_clock.pipeline --record DIR    # also record every live response into DIR
+python -m debt_clock.pipeline --max-jump 0.2  # jump checks against the previous output
+```
+
+One run fetches every official source, builds the 11 country files and
+`index.json` (schema 1.1.0), the 11 history files and `compare.json` (schema
+1.2.0) in a staging directory, validates them, and only then replaces the
+output directory. Validation covers: JSON Schema for every file, a reason on
+every gap, the history consistency gate (each series ends at the card's
+figure), stale series and jump checks. If any step fails, the exit code is 1,
+the previous output is left unchanged and `samples.failure.json` lists the
+errors.
+
+- **Stale series.** A stock that ticks and whose last official anchor is 18
+  months or more old is reported in `output/pipeline_report.json` as a
+  warning. It does not fail the run, because the page itself handles a stale
+  figure (it freezes and says so) and Japan is a known case. Static figures
+  (Kenya private debt, Norway public debt) do not extrapolate and are not
+  checked. Rauta to confirm whether a stale series should fail the run.
+- **Jump checks.** They compare headline levels with the previous output and
+  run only when `--max-jump` is given, because no tolerance has been agreed.
+
+### Recorded sample responses
+
+`tests/fixtures/recorded/` holds the live official responses recorded on
+16 Dec 2026 by `--record`. `manifest.json` lists each request (method, URL,
+status, ETag and Last-Modified) and `bodies/` holds the response bytes, gzip
+compressed. Request headers are never recorded, so no token can end up in a
+fixture. The two UN WPP bulk files are large, so only the rows the pipeline
+reads are kept (the 11 countries, Medium variant), copied unchanged; the
+manifest marks them as filtered. `tests/test_pipeline.py` replays these
+recordings with no network; a request that was not recorded raises.
+
 ## Licence
 
 MIT, see `LICENSE`.
