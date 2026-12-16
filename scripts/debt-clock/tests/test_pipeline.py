@@ -208,38 +208,174 @@ def test_history_gate_catches_a_last_point_that_differs_from_the_card(built, tmp
 
 
 # ------------------------------------------------------------------ stale and jump checks
-def test_stale_japan_is_a_warning_not_a_failure(built):
+TODAY = date(2026, 12, 16)
+CONFIG = ROOT / "config" / "pipeline.json"
+
+
+def write_config(tmp_path, known_stale=None, jump_overrides=None, name="config.json"):
+    cfg = load(CONFIG)
+    if known_stale is not None:
+        cfg["known_stale"] = known_stale
+    if jump_overrides is not None:
+        cfg["jump_overrides"] = jump_overrides
+    p = tmp_path / name
+    p.write_text(json.dumps(cfg), encoding="utf-8")
+    return p
+
+
+def jp_entry(**kw):
+    e = dict(load(CONFIG)["known_stale"][0])
+    e.update(kw)
+    return e
+
+
+def stage_copy(built, tmp_path):
+    stage = tmp_path / "stage"
+    shutil.copytree(built[0], stage)
+    return stage
+
+
+def test_known_stale_japan_passes_and_is_printed_as_a_warning(built, capsys):
     out, _ = built
     rep = load(out / "output" / "pipeline_report.json")
-    assert any(w.startswith("jp/public_debt") for w in rep["stale_warnings"])
-    assert not any(w.startswith("ke/private_debt") for w in rep["stale_warnings"])  # static, does not extrapolate
+    assert any(w.startswith("jp/public_debt") and "known stale" in w for w in rep["known_stale_warnings"])
+    assert not any(w.startswith("ke/private_debt") for w in rep["known_stale_warnings"])  # static, does not extrapolate
+    assert [e["country"] + "/" + e["series"] for e in rep["known_stale_list"]] == ["jp/public_debt"]
+
+
+def test_stale_series_fails_when_it_is_not_on_the_known_stale_list(built, tmp_path):
+    stage = stage_copy(built, tmp_path)
+    cfg = write_config(tmp_path, known_stale=[])
+    errs, _, _ = pipeline.validate_stage(stage, today=TODAY, config=cfg)
+    assert any(e.startswith("jp/public_debt: stale") and "not on the known_stale list" in e for e in errs)
+
+
+def test_stale_series_on_the_known_stale_list_passes(built, tmp_path):
+    stage = stage_copy(built, tmp_path)
+    errs, notes, warnings = pipeline.validate_stage(stage, today=TODAY)
+    assert errs == []
+    assert any(w.startswith("jp/public_debt") for w in warnings)
+    assert any(n.startswith("known_stale list: jp/public_debt") for n in notes)
+
+
+def test_expired_known_stale_entry_fails(built, tmp_path):
+    stage = stage_copy(built, tmp_path)
+    cfg = write_config(tmp_path, known_stale=[jp_entry(review_by="2026-12-15")])
+    errs, _, warnings = pipeline.validate_stage(stage, today=TODAY, config=cfg)
+    assert any(e.startswith("jp/public_debt: stale") and "expired on review_by 2026-12-15" in e for e in errs)
+    assert warnings == []
+    ok = write_config(tmp_path, known_stale=[jp_entry(review_by="2026-12-16")], name="ok.json")
+    errs, _, _ = pipeline.validate_stage(stage, today=TODAY, config=ok)
+    assert errs == []  # review_by is the last day the entry is valid
+
+
+@pytest.mark.parametrize("bad", [
+    {k: v for k, v in jp_entry().items() if k != "reason"},
+    jp_entry(reason="   "),
+    {k: v for k, v in jp_entry().items() if k != "next_release"},
+    {k: v for k, v in jp_entry().items() if k != "review_by"},
+    jp_entry(review_by="31 May 2027"),
+    jp_entry(review_by="2027-13-01"),
+])
+def test_bad_known_stale_entry_fails(built, tmp_path, bad):
+    stage = stage_copy(built, tmp_path)
+    cfg = write_config(tmp_path, known_stale=[bad])
+    with pytest.raises(pipeline.checks_config.ConfigError):
+        pipeline.validate_stage(stage, today=TODAY, config=cfg)
+
+
+def test_bad_config_fails_the_run_and_keeps_the_previous_output(previous, tmp_path):
+    before = {p.name: p.read_bytes() for p in previous.glob("*.json")}
+    cfg = write_config(tmp_path, known_stale=[jp_entry(review_by="soon")])
+    rc, _ = run_replay(previous, config=cfg)
+    assert rc == 1
+    assert {p.name: p.read_bytes() for p in previous.glob("*.json")} == before
+    rep = load(previous.parent / (previous.name + ".failure.json"))
+    assert any("config error" in e for e in rep["errors"])
+
+
+def set_history(stage, slug, series, prev_value, last_value):
+    """Set the last official value and the one before it, in base units. The card is not touched."""
+    p = stage / "history" / f"{slug}.json"
+    h = load(p)
+    sr = h["series"][series]
+    i = pipeline._period_index(sr["start"], sr["freq"], sr["last_official"])
+    sr["values"][i - 1] = prev_value / sr["mult"]
+    sr["values"][i] = last_value / sr["mult"]
+    p.write_text(json.dumps(h))
+
+
+def jumps(stage, max_jump=None, config=None):
+    errs, notes = [], []
+    overrides = pipeline.checks_config.load(config)["jump_overrides"]
+    pipeline._jump_checks(stage, max_jump, overrides, errs, notes)
+    return errs, notes
+
+
+def test_default_jump_check_is_on_at_25_percent(built, tmp_path):
+    assert pipeline.MAX_JUMP == 0.25
+    stage = stage_copy(built, tmp_path)
+    set_history(stage, "fi", "public_debt.total", 100e9, 130e9)
+    errs, _ = jumps(stage)
+    assert any(e.startswith("fi/public_debt.total: jump of 30.0%") and "(default)" in e for e in errs)
+    set_history(stage, "fi", "public_debt.total", 100e9, 120e9)
+    errs, _ = jumps(stage)
+    assert errs == []
+    # and the default check is part of validation: the unchanged replayed output passes it
+    errs, _, _ = pipeline.validate_stage(stage_copy(built, tmp_path / "b"), today=TODAY)
+    assert errs == []
+
+
+def test_per_series_override_allows_a_larger_jump_only_for_that_series(built, tmp_path):
+    stage = stage_copy(built, tmp_path)
+    set_history(stage, "fi", "public_debt.total", 100e9, 130e9)
+    set_history(stage, "se", "public_debt.total", 100e9, 130e9)
+    cfg = write_config(tmp_path, jump_overrides=load(CONFIG)["jump_overrides"] + [
+        {"country": "fi", "series": "public_debt.total", "max_jump": 0.35, "reason": "test override"}])
+    errs, notes = jumps(stage, config=cfg)
+    assert not any("fi/public_debt.total" in e for e in errs)
+    assert any(n.startswith("jump fi/public_debt.total") for n in notes)
+    assert any(e.startswith("se/public_debt.total: jump") for e in errs)
+
+
+def test_override_without_a_reason_is_rejected(built, tmp_path):
+    cfg = write_config(tmp_path, jump_overrides=[{"country": "fi", "series": "public_debt.total", "max_jump": 0.5}])
+    with pytest.raises(pipeline.checks_config.ConfigError):
+        jumps(built[0], config=cfg)
+
+
+def test_cli_override_replaces_the_default_and_the_config_overrides(built, tmp_path):
+    stage = stage_copy(built, tmp_path)
+    set_history(stage, "fi", "public_debt.total", 100e9, 115e9)
+    assert jumps(stage)[0] == []
+    errs, _ = jumps(stage, max_jump=0.10)
+    assert any(e.startswith("fi/public_debt.total: jump of 15.0%") and "(--max-jump)" in e for e in errs)
+    assert jumps(stage, max_jump=5.0)[0] == []  # the CLI value also applies to the series with config overrides
+    errs, _ = jumps(stage_copy(built, tmp_path / "b"), max_jump=0.001)
+    assert errs and all("(--max-jump)" in e for e in errs)
+
+
+def test_cli_override_in_a_replayed_run(previous):
+    rc, _ = run_replay(previous, max_jump=0.001)
+    assert_failed_and_unchanged(previous, rc)
+    rep = load(previous.parent / (previous.name + ".failure.json"))
+    assert any("(--max-jump)" in e for e in rep["errors"])
+
+
+@pytest.mark.parametrize("old,new,expected", [
+    (100, 110, 0.10), (-100, -150, 0.5), (-100, 100, 2.0), (100, -100, 2.0), (0, 0, 0.0), (0, 5, None), (0, -5, None)])
+def test_jump_change_rule_for_zero_and_negative_anchors(old, new, expected):
+    assert pipeline.jump_change(old, new) == expected
 
 
 def test_stale_check_uses_the_limit_and_ignores_static_series(built):
     out, _ = built
     doc = load(out / "se.json")
-    notes = []
-    pipeline._stale_checks(doc, date(2026, 12, 16), 18, [], notes)
-    assert notes == []
-    pipeline._stale_checks(doc, date(2030, 1, 1), 18, [], notes)
-    assert any("se/public_debt" in n for n in notes)
-
-
-def test_jump_check_runs_only_with_a_tolerance_and_catches_a_large_change(built, tmp_path):
-    out, _ = built
-    prev = tmp_path / "prev"
-    shutil.copytree(out, prev)
-    doc = load(prev / "fi.json")
-    doc["variables"]["public_debt"]["data"]["total"]["t0"]["value"] *= 2
-    (prev / "fi.json").write_text(json.dumps(doc))
-    errs, notes = [], []
-    pipeline._jump_checks(out, prev, None, errs, notes)
-    assert errs == [] and any("no tolerance" in n for n in notes)
-    pipeline._jump_checks(out, prev, 0.10, errs, notes)
-    assert any("fi/public_debt: jump" in e for e in errs)
-    errs2 = []
-    pipeline._jump_checks(out, out, 0.10, errs2, [])
-    assert errs2 == []
+    errs = []
+    pipeline._stale_checks(doc, TODAY, 18, {}, errs, [])
+    assert errs == []
+    pipeline._stale_checks(doc, date(2030, 1, 1), 18, {}, errs, [])
+    assert any("se/public_debt" in e for e in errs)
 
 
 # ------------------------------------------------------------------ fixtures carry no secrets

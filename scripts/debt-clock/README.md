@@ -190,7 +190,8 @@ whose primary source has no rows gets an explicit gap, never another source.
 python -m debt_clock.pipeline                 # live sources, writes samples/
 python -m debt_clock.pipeline --out DIR       # write somewhere else
 python -m debt_clock.pipeline --record DIR    # also record every live response into DIR
-python -m debt_clock.pipeline --max-jump 0.2  # jump checks against the previous output
+python -m debt_clock.pipeline --max-jump 0.2  # CLI override of the 25% jump tolerance, for every series
+python -m debt_clock.pipeline --config FILE   # another checks config (default config/pipeline.json)
 ```
 
 One run fetches every official source, builds the 11 country files and
@@ -202,14 +203,44 @@ figure), stale series and jump checks. If any step fails, the exit code is 1,
 the previous output is left unchanged and `samples.failure.json` lists the
 errors.
 
-- **Stale series.** A stock that ticks and whose last official anchor is 18
-  months or more old is reported in `output/pipeline_report.json` as a
-  warning. It does not fail the run, because the page itself handles a stale
-  figure (it freezes and says so) and Japan is a known case. Static figures
-  (Kenya private debt, Norway public debt) do not extrapolate and are not
-  checked. Rauta to confirm whether a stale series should fail the run.
-- **Jump checks.** They compare headline levels with the previous output and
-  run only when `--max-jump` is given, because no tolerance has been agreed.
+- **Stale series** (Rauta's decision, team-ops #144, 16 Dec 2026). A stock that
+  ticks and whose last official anchor is 18 months or more old **fails the
+  run**, unless the series is on the `known_stale` list in
+  `config/pipeline.json`. Each entry needs `country` (slug), `series`,
+  `reason`, `next_release` and `review_by` (`YYYY-MM-DD`); a missing or empty
+  field, or a bad date, is a config error and fails the run. An entry whose
+  `review_by` date has passed no longer exempts the series, so the run fails
+  again. Every run prints the known-stale list as a warning and writes it to
+  `output/pipeline_report.json` (`known_stale_list`, `known_stale_warnings`).
+  Static figures (Kenya private debt, Norway public debt) do not extrapolate
+  and are not checked. Japan public debt is on the list now: its last actual
+  year in the IMF WEO is 2024. The next WEO database release is expected in
+  April 2027 (the IMF says the WEO is published twice a year, in April and
+  October); the exact day is not verified from an official IMF source.
+  `review_by` is 2027-05-31.
+- **Jump checks** (same decision). On by default, with a tolerance of 25%.
+  For every series in the history files, the check compares the last official
+  anchor with the official anchor before it (the previous non-null value).
+  Tolerance order: `--max-jump` (CLI), if given, applies to every series;
+  otherwise a per-series entry in `jump_overrides` in `config/pipeline.json`
+  (each needs `country`, `series`, `max_jump` > 0 and a `reason`); otherwise
+  25%.
+- **Zero and negative anchors.** The relative change is
+  `|new - old| / |old|`, so the sign of the anchors does not matter and a
+  change is judged by its size relative to the previous anchor's size. If the
+  previous anchor is 0, the relative change is undefined: 0 to 0 passes, and
+  any other new value fails.
+- **Series over 25% on 16 Dec 2026.** Seven annual flow series changed by more
+  than 25% between their last two official years: Finland net interest
+  (182m to 894m EUR, +391.2%), Sweden net interest (8.14bn to 4.08bn SEK,
+  -49.9%), Norway net interest (-175.3bn to -272.3bn NOK, -55.3%), Denmark
+  deficit (-123.5bn to -90.9bn DKK, -26.4% in size), UK net interest
+  (58.8bn to 79.3bn GBP, +34.9%), Japan deficit (14.70tn to 10.55tn JPY,
+  -28.2%) and Japan net interest (1.382tn to 0.736tn JPY, -46.8%). The
+  default was not loosened. Each has a per-series override set just above the
+  change seen, with the reason, so a larger jump still fails. Whether flow
+  series (deficit, net interest) should use the same 25% as debt stocks is
+  for Rauta to confirm.
 
 ### Recorded sample responses
 

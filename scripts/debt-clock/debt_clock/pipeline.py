@@ -11,7 +11,7 @@ Stages
             files and compare.json (schema 1.2.0), all in a staging directory.
   validate  JSON Schema (draft 2020-12) for every file; every gap carries a
             reason; the history and compare consistency gates; stale series;
-            jump checks against the previous output, when there is one.
+            jump checks between consecutive official anchors.
   write     only if every check passed, the staged files replace the output
             directory in one step. If anything fails, nothing in the output
             directory changes, a failure report is written beside it, and the
@@ -32,7 +32,7 @@ from pathlib import Path
 
 import jsonschema
 
-from . import compare, history, sample, sources
+from . import checks_config, compare, history, sample, sources
 from .countries import COUNTRIES
 from .source_check import build_rows, run_check, write_outputs
 
@@ -40,7 +40,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_DIR = ROOT / "schema"
 DEFAULT_OUT = ROOT / "samples"
 STALE_MONTHS = 18  # Ciru's spec, method 9: design parameter
-MAX_JUMP = None    # no tolerance has been agreed; jump checks only run when one is given
+MAX_JUMP = 0.25    # Rauta, team-ops #144 (16 Dec 2026): on by default, 25% between consecutive official anchors
 
 SLUGS = [c[3] for c in COUNTRIES]
 
@@ -97,8 +97,9 @@ def _months_between(a, b):
     return (b.year - a.year) * 12 + b.month - a.month - (1 if b.day < a.day else 0)
 
 
-def _stale_checks(doc, today, stale_months, errs, notes=None):
-    """A stock that ticks (has a rate) whose last official anchor is older than the stale limit fails the run.
+def _stale_checks(doc, today, stale_months, known_stale, errs, warnings):
+    """A stock that ticks (has a rate) whose last official anchor is older than the stale limit fails the run,
+    unless the series is on the known_stale list with a review_by date that has not passed.
 
     A static figure (no rate: Kenya private debt, Norway public debt) does not extrapolate, so it is not stale.
     """
@@ -113,55 +114,93 @@ def _stale_checks(doc, today, stale_months, errs, notes=None):
         if d["total"]["rate_per_second"].get("value") is None:
             continue  # a static figure is shown as of its date and does not extrapolate
         anchor = date.fromisoformat(t0["anchor"][:10])
-        if _months_between(anchor, today) >= stale_months:
-            notes.append(f"{slug}/{name}: stale, last official anchor {anchor} is {stale_months} months or more before {today}")
-
-
-def _levels(doc):
-    """Comparable headline levels of one country file: name -> value."""
-    out = {}
-    for name, var in doc["variables"].items():
-        d = var["data"]
-        if "value" in d and d["value"] is None:
+        if _months_between(anchor, today) < stale_months:
             continue
-        if "total" in d:
-            v = d["total"]["t0"].get("value")
-            if v is not None:
-                out[name] = v
-        elif "latest" in d:
-            out[name] = d["latest"]["value"]
-        elif "series" in d:
-            out[name] = d["series"]["t0"]["value"]
-    return out
+        msg = f"{slug}/{name}: stale, last official anchor {anchor} is {stale_months} months or more before {today}"
+        entry = known_stale.get((slug, name))
+        if entry is None:
+            errs.append(msg + "; not on the known_stale list")
+        elif date.fromisoformat(entry["review_by"]) < today:
+            errs.append(msg + f"; known_stale entry expired on review_by {entry['review_by']}")
+        else:
+            warnings.append(msg + f"; known stale, review by {entry['review_by']}; next release: {entry['next_release']}")
 
 
-def _jump_checks(stage, previous, max_jump, errs, notes):
-    if previous is None or not (Path(previous) / "index.json").exists():
-        notes.append("jump checks: no previous output to compare with")
-        return
-    if max_jump is None:
-        notes.append("jump checks: no tolerance given (--max-jump), so no jump check was applied")
-        return
+def _period_label(start, freq, i):
+    if freq == "A":
+        return str(int(start) + i)
+    y0, q0 = start.split("-Q")
+    n = int(y0) * 4 + int(q0) - 1 + i
+    return f"{n // 4}-Q{n % 4 + 1}"
+
+
+def _period_index(start, freq, p):
+    if freq == "A":
+        return int(p) - int(start)
+    y, q = p.split("-Q")
+    y0, q0 = start.split("-Q")
+    return (int(y) * 4 + int(q)) - (int(y0) * 4 + int(q0))
+
+
+def jump_change(old, new):
+    """Relative change between two consecutive official anchors, or None when old is 0 and new is not.
+
+    Rule for zero and negative anchors: the relative change is |new - old| / |old|, so the sign of the
+    anchors does not matter and a change is judged by its size relative to the previous anchor's size.
+    If the previous anchor is 0, the relative change is undefined: equal anchors (0 to 0) pass, and any
+    other new value fails.
+    """
+    if old == 0:
+        return 0.0 if new == 0 else None
+    return abs(new - old) / abs(old)
+
+
+def _jump_checks(stage, max_jump, overrides, errs, notes):
+    """Compare the last official anchor of every history series with the official anchor before it.
+
+    Tolerance order: --max-jump (CLI) for every series if given; otherwise a per-series config override;
+    otherwise the default MAX_JUMP (25%).
+    """
     for slug in SLUGS:
-        old_p, new_p = Path(previous) / f"{slug}.json", stage / f"{slug}.json"
-        if not old_p.exists():
+        path = stage / "history" / f"{slug}.json"
+        if not path.exists():
             continue
-        old, new = _levels(_load(old_p)), _levels(_load(new_p))
-        for k, v in new.items():
-            o = old.get(k)
-            if o is None or v is None:
+        h = _load(path)
+        for name, sr in h["series"].items():
+            vals, mult = sr["values"], sr["mult"]
+            i = _period_index(sr["start"], sr["freq"], sr["last_official"])
+            if i >= len(vals) or i < 1 or vals[i] is None:
                 continue
-            if o == 0:
-                if v != 0:
-                    errs.append(f"{slug}/{k}: previous value 0, new value {v}")
+            j = i - 1
+            while j >= 0 and vals[j] is None:
+                j -= 1
+            if j < 0:
                 continue
-            change = abs(v - o) / abs(o)
-            if change > max_jump:
-                errs.append(f"{slug}/{k}: jump of {change:.1%} from {o} to {v} exceeds {max_jump:.1%}")
+            key = f"{slug}/{name}"
+            if max_jump is not None:
+                tol, src = max_jump, "--max-jump"
+            elif key in overrides:
+                tol, src = overrides[key]["max_jump"], "config override"
+            else:
+                tol, src = MAX_JUMP, "default"
+            a, b = vals[j] * mult, vals[i] * mult
+            la = _period_label(sr["start"], sr["freq"], j)
+            lb = _period_label(sr["start"], sr["freq"], i)
+            change = jump_change(a, b)
+            if change is None:
+                errs.append(f"{key}: previous official anchor {la} is 0 and {lb} is {b}; relative change undefined")
+            elif change > tol:
+                errs.append(f"{key}: jump of {change:.1%} from {a:.6g} ({la}) to {b:.6g} ({lb}) exceeds {tol:.1%} ({src})")
+            elif src == "config override":
+                notes.append(f"jump {key}: {change:.1%} within the config override {tol:.1%} ({overrides[key]['reason']})")
 
 
-def validate_stage(stage, today=None, previous=None, max_jump=MAX_JUMP, stale_months=STALE_MONTHS):
+def validate_stage(stage, today=None, previous=None, max_jump=None, stale_months=STALE_MONTHS, config=None):
+    """`max_jump` is the CLI override (None: use the config overrides and the default). `previous` is unused
+    and kept so older callers still work. Returns (errors, notes, known_stale_warnings)."""
     today = today or datetime.now(timezone.utc).date()
+    cfg = checks_config.load(config)
+    known_stale = {(e["country"], e["series"]): e for e in cfg["known_stale"]}
     errs, notes = [], []
     country_v, index_v = _schema("debt_clock.schema.json"), _schema("debt_clock_index.schema.json")
     hist_v, comp_v = _schema("debt_clock_history.schema.json"), _schema("debt_clock_compare.schema.json")
@@ -192,21 +231,23 @@ def validate_stage(stage, today=None, previous=None, max_jump=MAX_JUMP, stale_mo
             continue
         if doc.get("country", {}).get("slug") != slug:
             errs.append(f"{slug}.json: country slug does not match the file name")
-        _stale_checks(doc, today, stale_months, errs, warnings)
+        _stale_checks(doc, today, stale_months, known_stale, errs, warnings)
         h = check_schema(hist_v, stage / "history" / f"{slug}.json", f"history/{slug}.json")
         if h is not None:
             errs += [f"history/{slug}.json: {e}" for e in history.check(h, doc)]
     check_schema(comp_v, stage / "compare.json", "compare.json")
-    _jump_checks(stage, previous, max_jump, errs, notes)
-    notes += [f"stale (warning, see README): {w}" for w in warnings]
+    _jump_checks(stage, max_jump, cfg["jump_overrides"], errs, notes)
+    listed = [f"{e['country']}/{e['series']}: review by {e['review_by']}; next release: {e['next_release']}; reason: {e['reason']}"
+              for e in cfg["known_stale"]]
+    notes += ["known_stale list: " + (x if listed else "empty") for x in (listed or [""])]
     return errs, notes, warnings
 
 
-def write_run_report(stage, warnings, notes, stale_months):
+def write_run_report(stage, warnings, notes, stale_months, known_stale=()):
     (stage / "output").mkdir(exist_ok=True)
     (stage / "output" / "pipeline_report.json").write_text(json.dumps({
         "generated_at": sources.now_utc(), "stale_months": stale_months,
-        "stale_warnings": warnings, "notes": notes}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        "known_stale_warnings": warnings, "known_stale_list": list(known_stale), "notes": notes}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 # ------------------------------------------------------------------ write
@@ -229,14 +270,14 @@ def publish(stage, out):
         shutil.rmtree(backup)
 
 
-def run(out=DEFAULT_OUT, record=None, previous=None, max_jump=MAX_JUMP, stale_months=STALE_MONTHS, today=None):
+def run(out=DEFAULT_OUT, record=None, previous=None, max_jump=None, stale_months=STALE_MONTHS, today=None, config=None):
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix=".pipeline-", dir=out.parent))
     stage = work / "stage"
     stage.mkdir()
     failure = None
-    notes = []
+    notes, warnings, cfg_list = [], [], []
     try:
         try:
             if record:
@@ -249,12 +290,17 @@ def run(out=DEFAULT_OUT, record=None, previous=None, max_jump=MAX_JUMP, stale_mo
             failure = [f"fetch or build failed: {type(exc).__name__}: {exc}"]
             traceback.print_exc()
         if failure is None:
-            prev = previous if previous is not None else (out if out.exists() else None)
-            errs, notes, warnings = validate_stage(stage, today=today, previous=prev, max_jump=max_jump, stale_months=stale_months)
-            if errs:
-                failure = errs
+            try:
+                cfg_list = checks_config.load(config)["known_stale"]
+                errs, notes, warnings = validate_stage(stage, today=today, previous=previous, max_jump=max_jump,
+                                                       stale_months=stale_months, config=config)
+            except checks_config.ConfigError as exc:
+                failure = [f"config error: {exc}"]
             else:
-                write_run_report(stage, warnings, notes, stale_months)
+                if errs:
+                    failure = errs
+                else:
+                    write_run_report(stage, warnings, notes, stale_months, cfg_list)
         if failure is not None:
             report = out.parent / (out.name + ".failure.json")
             report.write_text(json.dumps({"failed_at": sources.now_utc(), "errors": failure}, indent=1) + "\n")
@@ -263,6 +309,10 @@ def run(out=DEFAULT_OUT, record=None, previous=None, max_jump=MAX_JUMP, stale_mo
         publish(stage, out)
         for n in notes:
             print(n)
+        for w in warnings:
+            print("WARNING known stale: " + w)
+        if not cfg_list:
+            print("known_stale list: empty")
         print(f"Pipeline OK: wrote {out}")
         old_report = out.parent / (out.name + ".failure.json")
         if old_report.exists():
@@ -276,11 +326,12 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", default=str(DEFAULT_OUT))
     ap.add_argument("--record", default=None, metavar="DIR", help="also record every live response into DIR")
-    ap.add_argument("--previous", default=None, metavar="DIR", help="previous output for the jump checks (default: --out)")
-    ap.add_argument("--max-jump", type=float, default=MAX_JUMP, help="largest allowed relative change of a headline level")
+    ap.add_argument("--previous", default=None, metavar="DIR", help="kept for compatibility; the jump check uses consecutive official anchors")
+    ap.add_argument("--max-jump", type=float, default=None, help=f"CLI override of the jump tolerance for every series (default {MAX_JUMP:.0%}, or a per-series config override)")
+    ap.add_argument("--config", default=None, metavar="FILE", help="checks config (default config/pipeline.json)")
     ap.add_argument("--stale-months", type=int, default=STALE_MONTHS)
     a = ap.parse_args(argv)
-    return run(a.out, a.record, a.previous, a.max_jump, a.stale_months)
+    return run(a.out, a.record, a.previous, a.max_jump, a.stale_months, config=a.config)
 
 
 if __name__ == "__main__":
