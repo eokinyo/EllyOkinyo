@@ -8,7 +8,6 @@
       "review_by": "2027-05-31"
     }
   ],
-  "jump_overrides": [],
-  "_flow_max_jump_share_of_stock_comment": "Rauta, 16 Dec 2026: 0.05. The flow check catches bad data such as unit or scale slips, sign flips and wrong series, all of which land far above 5% of the debt stock. The largest real move as of 16 Dec 2026 was the DK deficit at 3.81% of its debt stock. No exceptions are allowed.",
+  "_flow_max_jump_share_of_stock_comment": "Rauta, 16 Dec 2026: 0.05. The flow check catches unit and scale slips and large sign flips. Small-flow sign flips are not caught by design. The largest real move as of 16 Dec 2026 was the DK deficit at 3.81% of its debt stock. No exceptions are allowed.",
   "flow_max_jump_share_of_stock": 0.05
 }

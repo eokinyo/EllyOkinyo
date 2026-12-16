@@ -190,7 +190,7 @@ whose primary source has no rows gets an explicit gap, never another source.
 python -m debt_clock.pipeline                 # live sources, writes samples/
 python -m debt_clock.pipeline --out DIR       # write somewhere else
 python -m debt_clock.pipeline --record DIR    # also record every live response into DIR
-python -m debt_clock.pipeline --max-jump 0.2  # CLI override of the 25% jump tolerance, for stock series only
+python -m debt_clock.pipeline --max-jump 0.2  # CLI value for the 25% jump tolerance, for stock series only
 python -m debt_clock.pipeline --config FILE   # another checks config (default config/pipeline.json)
 ```
 
@@ -222,15 +222,15 @@ errors.
   On by default, with a tolerance of 25%. For every history series other than
   the flows below, the check compares the last official anchor with the
   official anchor before it (the previous non-null value). `--max-jump` (CLI)
-  replaces the 25% for these stock series. A per-series entry in
-  `jump_overrides` replaces it for that series only.
+  replaces the 25% for these stock series. `--max-jump` must be a finite
+  number greater than 0; otherwise the run is refused.
 - **Jump checks, flow series** (deficit.total and net_interest.total). A flow
   fails when `|new - old|` between its last two official anchors is greater
   than `flow_max_jump_share_of_stock` times the same country's public debt
   stock (`public_debt.total`). The default is 0.05 and is set in
-  `config/pipeline.json`, with the reason beside it: the check catches bad
-  data such as unit or scale slips, sign flips and wrong series, all of which
-  land far above 5% of the debt stock. The largest real move as of
+  `config/pipeline.json`, with the reason beside it: the check catches unit
+  and scale slips and large sign flips. Small-flow sign flips are not caught
+  by design. The limit must be a finite number greater than 0. The largest real move as of
   16 Dec 2026 was the DK deficit at 3.81% of its debt stock. No exceptions
   are allowed. The debt stock is taken at the **latest** anchor
   year of the flow (2025 for most countries, 2024 for Japan). If that debt
@@ -238,18 +238,14 @@ errors.
   `--max-jump` does **not** change the flow rule, because it is a relative
   tolerance and the flow limit is a share of the debt stock. Change the flow
   limit in the config instead.
-- **Per-series overrides** are only for real exceptions. Each needs `country`,
-  `series`, `max_jump`, `reason` and `review_by` (`YYYY-MM-DD`), validated like
-  `known_stale`: a missing or empty field or a bad date is a config error, and
-  an override whose `review_by` has passed fails the run. For a stock,
-  `max_jump` is a relative change; for a flow, it is a share of the debt stock.
-  The list is empty: Rauta allows no exceptions (16 Dec 2026).
+- **No per-series exceptions.** Rauta allows none (16 Dec 2026). There is no
+  override mechanism, and a config that contains a `jump_overrides` key is
+  rejected.
 - **Zero and negative anchors** (stock rule). The relative change is
   `|new - old| / |old|`, so the sign of the anchors does not matter. If the
   previous anchor is 0, the relative change is undefined: 0 to 0 passes, and
   any other new value fails.
-- **Recorded data on 16 Dec 2026 under the flow rule (5%).** All 8 flows pass,
-  with no overrides.
+- **Recorded data on 16 Dec 2026 under the flow rule (5%).** All 22 flows pass.
 
   | series | flow, previous to last | Δflow | public debt stock (latest year) | share | result |
   |---|---|---|---|---|---|

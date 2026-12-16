@@ -212,12 +212,11 @@ TODAY = date(2026, 12, 16)
 CONFIG = ROOT / "config" / "pipeline.json"
 
 
-def write_config(tmp_path, known_stale=None, jump_overrides=None, name="config.json"):
+def write_config(tmp_path, known_stale=None, name="config.json", **extra):
     cfg = load(CONFIG)
     if known_stale is not None:
         cfg["known_stale"] = known_stale
-    if jump_overrides is not None:
-        cfg["jump_overrides"] = jump_overrides
+    cfg.update(extra)
     p = tmp_path / name
     p.write_text(json.dumps(cfg), encoding="utf-8")
     return p
@@ -308,7 +307,7 @@ def set_history(stage, slug, series, prev_value, last_value):
 def jumps(stage, max_jump=None, config=None):
     errs, notes = [], []
     cfg = pipeline.checks_config.load(config)
-    pipeline._jump_checks(stage, max_jump, cfg["jump_overrides"], errs, notes, cfg["flow_share"], TODAY)
+    pipeline._jump_checks(stage, max_jump, errs, notes, cfg["flow_share"])
     return errs, notes
 
 
@@ -326,36 +325,18 @@ def test_default_jump_check_is_on_at_25_percent(built, tmp_path):
     assert errs == []
 
 
-def test_per_series_override_allows_a_larger_jump_only_for_that_series(built, tmp_path):
-    stage = stage_copy(built, tmp_path)
-    set_history(stage, "fi", "public_debt.total", 100e9, 130e9)
-    set_history(stage, "se", "public_debt.total", 100e9, 130e9)
-    cfg = write_config(tmp_path, jump_overrides=load(CONFIG)["jump_overrides"] + [
-        {"country": "fi", "series": "public_debt.total", "max_jump": 0.35, "reason": "test override", "review_by": "2027-12-31"}])
-    errs, notes = jumps(stage, config=cfg)
-    assert not any("fi/public_debt.total" in e for e in errs)
-    assert any(n.startswith("jump fi/public_debt.total") for n in notes)
-    assert any(e.startswith("se/public_debt.total: jump") for e in errs)
-
-
-def test_override_without_a_reason_is_rejected(built, tmp_path):
-    cfg = write_config(tmp_path, jump_overrides=[{"country": "fi", "series": "public_debt.total", "max_jump": 0.5, "review_by": "2027-12-31"}])
-    with pytest.raises(pipeline.checks_config.ConfigError):
-        jumps(built[0], config=cfg)
-
-
-def test_cli_override_replaces_the_default_and_the_config_overrides(built, tmp_path):
+def test_cli_max_jump_replaces_the_default_stock_tolerance(built, tmp_path):
     stage = stage_copy(built, tmp_path)
     set_history(stage, "fi", "public_debt.total", 100e9, 115e9)
     assert jumps(stage)[0] == []
     errs, _ = jumps(stage, max_jump=0.10)
     assert any(e.startswith("fi/public_debt.total: jump of 15.0%") and "(--max-jump)" in e for e in errs)
-    assert jumps(stage, max_jump=5.0)[0] == []  # the CLI value also applies to the series with config overrides
+    assert jumps(stage, max_jump=5.0)[0] == []
     errs, _ = jumps(stage_copy(built, tmp_path / "b"), max_jump=0.001)
     assert errs and all("(--max-jump)" in e for e in errs)
 
 
-def test_cli_override_in_a_replayed_run(previous):
+def test_cli_max_jump_in_a_replayed_run(previous):
     rc, _ = run_replay(previous, max_jump=0.001)
     assert_failed_and_unchanged(previous, rc)
     rep = load(previous.parent / (previous.name + ".failure.json"))
@@ -566,12 +547,6 @@ def set_stock(stage, slug, year, value):
     p.write_text(json.dumps(h))
 
 
-def flow_override(country, series, **kw):
-    e = {"country": country, "series": series, "max_jump": 0.05, "reason": "test exception", "review_by": "2027-12-31"}
-    e.update(kw)
-    return e
-
-
 def test_flow_passes_under_the_new_rule(built, tmp_path):
     stage = stage_copy(built, tmp_path)
     set_stock(stage, "fi", 2025, 100e9)
@@ -597,17 +572,17 @@ def test_flow_fails_when_the_debt_stock_is_missing_or_zero(built, tmp_path, stoc
     assert any(e.startswith("se/net_interest.total") and "cannot be applied" in e for e in errs), errs
 
 
-def test_recorded_run_passes_with_no_overrides(built):
+def test_recorded_run_passes(built):
     out, _ = built  # the fixture asserts that the replayed run exits 0
-    assert load(CONFIG)["jump_overrides"] == []
+    assert "jump_overrides" not in load(CONFIG)
     assert pipeline.checks_config.load()["flow_share"] == 0.05
     errs, _, _ = pipeline.validate_stage(out, today=TODAY)
     assert errs == []
 
 
-def test_the_seven_recorded_flow_series_under_the_new_rule_without_overrides(built):
+def test_the_recorded_flow_series_pass_under_the_flow_rule(built):
     out, _ = built
-    assert load(CONFIG)["jump_overrides"] == []
+    assert "jump_overrides" not in load(CONFIG)
     failing = []
     errs, _ = jumps(out)
     for slug, name in SEVEN + [("no", "deficit.total")]:
@@ -657,27 +632,37 @@ def test_max_jump_does_not_change_the_flow_rule(built, tmp_path):
     assert any(e.startswith("fi/deficit.total: flow change") for e in errs)
 
 
-def test_flow_override_with_reason_and_review_by_applies(built, tmp_path):
-    stage = stage_copy(built, tmp_path)
-    set_stock(stage, "fi", 2025, 100e9)
-    set_history(stage, "fi", "deficit.total", 1e9, 7e9)  # 6% of stock
-    cfg = write_config(tmp_path, jump_overrides=[flow_override("fi", "deficit.total", max_jump=0.07)])
-    errs, notes = jumps(stage, config=cfg)
-    assert not any("fi/deficit.total" in e for e in errs), errs
+# ------------------------------------------------------------------ Rauta's re-review at ec3faee (comment 7781608839)
+def test_help_exits_0(capsys):
+    with pytest.raises(SystemExit) as exc:
+        pipeline.main(["--help"])
+    assert exc.value.code == 0
+    assert "--max-jump" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("bad", [
-    {k: v for k, v in flow_override("fi", "deficit.total").items() if k != "review_by"},
-    {k: v for k, v in flow_override("fi", "deficit.total").items() if k != "reason"},
-    flow_override("fi", "deficit.total", review_by="31/12/2027"),
-])
-def test_override_missing_a_field_is_rejected(built, tmp_path, bad):
-    cfg = write_config(tmp_path, jump_overrides=[bad])
-    with pytest.raises(pipeline.checks_config.ConfigError):
-        jumps(built[0], config=cfg)
+@pytest.mark.parametrize("bad", ["NaN", "Infinity", "-Infinity", 0, -0.1, "0.05", True])
+def test_flow_limit_must_be_finite_and_positive(tmp_path, bad):
+    cfg = write_config(tmp_path, flow_max_jump_share_of_stock=bad)
+    with pytest.raises(pipeline.checks_config.ConfigError, match="flow_max_jump_share_of_stock must be a finite number"):
+        pipeline.checks_config.load(cfg)
 
 
-def test_expired_override_fails_the_run(built, tmp_path):
-    cfg = write_config(tmp_path, jump_overrides=[flow_override("fi", "deficit.total", review_by="2026-12-15")])
-    errs, _ = jumps(built[0], config=cfg)
-    assert any("jump_overrides fi/deficit.total: expired on review_by 2026-12-15" in e for e in errs), errs
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), 0, -1])
+def test_cli_max_jump_must_be_finite_and_positive(tmp_path, bad):
+    assert pipeline.run(tmp_path / "samples", max_jump=bad) == 2
+    assert not (tmp_path / "samples").exists()
+
+
+def test_bad_flow_limit_fails_the_run_clearly(previous, tmp_path):
+    before = snapshot(previous)
+    cfg = write_config(tmp_path, flow_max_jump_share_of_stock=float("nan"))
+    rc, _ = run_replay(previous, config=cfg)
+    assert rc == 1
+    assert snapshot(previous) == before
+    assert any("config error" in e and "finite" in e for e in failure_errors(previous))
+
+
+def test_jump_overrides_key_is_rejected(tmp_path):
+    cfg = write_config(tmp_path, jump_overrides=[])
+    with pytest.raises(pipeline.checks_config.ConfigError, match="jump_overrides is not supported"):
+        pipeline.checks_config.load(cfg)
