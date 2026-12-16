@@ -242,6 +242,34 @@ errors.
   series (deficit, net interest) should use the same 25% as debt stocks is
   for Rauta to confirm.
 
+### Checks added after Rauta's line review (comment 7780504185)
+
+- **Non-finite numbers.** Every staged JSON file is scanned for NaN, Infinity
+  and -Infinity, and the writers use `allow_nan=False`, so such a value fails
+  the run instead of being published.
+- **Negative stocks.** Public debt, private debt, population and the debt
+  percentages must be 0 or more in the country, history and compare files.
+  Rates of change are not stocks and may be negative, as may deficit and net
+  interest.
+- **Compare consistency gate.** Mirrors `Compare.validate` in
+  `debt-clock/compare.js`: every card's country is listed, every series is
+  present and ends on a value, sources are dated https URLs, and the public
+  % of GDP line passes through each card's official figure (tolerance 0.0006).
+- **KES probe.** Only HTTP 404 is accepted as the finding that the ECB
+  publishes no KES rate. Any other status, including 5xx, fails the run.
+- **Failure report.** When the history or compare build fails, its error
+  messages are kept in `<out>.failure.json`.
+- **Truncated BIS body.** A BIS CSV row that is cut short raises
+  `TruncatedSourceError` with the row number, instead of a `TypeError`.
+- **Previous output and the jump check.** The jump check compares consecutive
+  official anchors inside each history file, so it does not depend on a
+  previous output and a first run is checked like any other. A missing history
+  file fails schema validation.
+- **Site data folder.** `--out` inside `debt-clock/data` is refused (exit 2)
+  unless `--publish-to-site` is given.
+- **Publish.** If the final swap fails, `<out>.previous` is moved back. If
+  that restore also fails, the backup is left in place and the error names it.
+
 ### Recorded sample responses
 
 `tests/fixtures/recorded/` holds the live official responses recorded on

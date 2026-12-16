@@ -107,11 +107,29 @@ def bis_url(measure_codes=("XDC", "770"), borrowers=("P", "H", "N"), last_n=5, c
     return f"{BIS_BASE}{key}?lastNObservations={last_n}&format=csv"
 
 
+
+class TruncatedSourceError(ValueError):
+    """A CSV body from an official source is cut short or malformed."""
+
+
+def bis_rows(text, url="BIS WS_TC"):
+    """Rows of a BIS CSV body. A row cut short (a field missing) means the body is truncated or
+    malformed, and raises TruncatedSourceError with a clear message instead of a later TypeError."""
+    reader = csv.DictReader(io.StringIO(text))
+    if not reader.fieldnames or "TIME_PERIOD" not in reader.fieldnames or "OBS_VALUE" not in reader.fieldnames:
+        raise TruncatedSourceError(f"{url}: the BIS response is not the expected CSV (header {reader.fieldnames!r}); truncated or malformed body")
+    rows = []
+    for n, row in enumerate(reader, start=2):
+        if None in row or any(v is None for v in row.values()):
+            raise TruncatedSourceError(f"{url}: BIS CSV row {n} is cut short; truncated or malformed body")
+        rows.append(row)
+    return rows
+
 def parse_bis_csv(text):
     """Return {(iso2, borrower, unit_type): {"period": str, "value": float, "unit_mult": int,
     "unit_measure": str, "obs_status": str}}, keeping the latest period per series."""
     out = {}
-    for row in csv.DictReader(io.StringIO(text)):
+    for row in bis_rows(text):
         key = (row["BORROWERS_CTY"], row["TC_BORROWERS"], row["UNIT_TYPE"])
         v = _num(row["OBS_VALUE"])
         if v is None:
@@ -390,6 +408,10 @@ def fetch_ecb_fx():
     rates = parse_ecb_csv(r.text)
     kes_url = ecb_url(("KES",))
     kr = get(kes_url)
+    if kr.status_code != 404:
+        # 404 is the expected finding (the ECB publishes no KES rate). Any other status, including a
+        # server error (5xx) or a 200, is not that finding and fails the run.
+        raise RuntimeError(f"KES probe {kes_url} returned HTTP {kr.status_code}; expected HTTP 404")
     return url, rates, {"url": kes_url, "status": kr.status_code}
 
 

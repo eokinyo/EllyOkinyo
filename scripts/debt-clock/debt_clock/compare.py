@@ -41,7 +41,7 @@ def fetch_bis():
     codes = "+".join(c[1] for c in COUNTRIES if c[0] != "KEN")
     url = f"{S.BIS_BASE}Q.{codes}.P.A.M.XDC+770.A?format=csv"
     out = {}
-    for row in csv.DictReader(io.StringIO(fetch_text(url))):
+    for row in S.bis_rows(fetch_text(url), url):
         v = S._num(row["OBS_VALUE"])
         rec = out.setdefault((row["BORROWERS_CTY"], row["UNIT_TYPE"]), {"unit_mult": int(row["UNIT_MULT"] or 0), "values": {}})
         if v is not None:
@@ -163,7 +163,7 @@ def main(argv=None):
         return 1
     fd, tmp = tempfile.mkstemp(dir=SAMPLES, suffix=".part")
     with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(json.dumps(doc, separators=(",", ":"), ensure_ascii=False) + "\n")
+        fh.write(json.dumps(doc, separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\n")
     os.chmod(tmp, 0o644)
     os.replace(tmp, OUT)
     print(f"Compare file written: {OUT}")

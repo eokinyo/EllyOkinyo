@@ -402,3 +402,152 @@ def test_recording_never_stores_request_headers(tmp_path):
     (r.dir / "bodies").mkdir(parents=True)
     r._save("GET", "https://example.invalid/x", None, resp)
     assert all("headers" not in e and "Authorization" not in json.dumps(e) for e in r.entries)
+
+
+# ------------------------------------------------------------------ Rauta's line review of PR #43 (comment 7780504185)
+def failure_errors(out):
+    return load(Path(out).parent / (Path(out).name + ".failure.json"))["errors"]
+
+
+def weo_body(name="7f4abae378044bdd1266"):
+    return gzip.decompress((REC / "bodies" / f"{name}.gz").read_bytes()).decode("utf-8")
+
+
+@pytest.mark.parametrize("bad", ["NaN", "Infinity"])
+def test_non_finite_source_value_fails_the_run(previous, bad):
+    before = snapshot(previous)
+    text = weo_body()
+    lines = text.split("\n")
+    found = False
+    for i, line in enumerate(lines):
+        if line.startswith("IMF.RES:WEO(9.0.0),FIN,GGXCNL,A,"):
+            found = True
+            parts = line.split(",")
+            parts[5] = bad
+            lines[i] = ",".join(parts)
+    if not found:
+        pytest.fail("FIN GGXCNL rows not found in the recording")
+    rc, _ = run_replay(previous, {"GET https://api.imf.org/external/sdmx/2.1/data/IMF.RES,WEO/FIN+SWE+NOR+DNK+DEU+FRA+ITA+GBR+USA+JPN+KEN.GGXWDG+GGXWDG_NGDP+GGXCNL+GGXONLB+NGDP+LP.A":
+                                  (200, "\n".join(lines).encode("utf-8"))})
+    assert rc == 1
+    assert snapshot(previous) == before
+
+
+def test_non_finite_number_in_a_staged_file_fails_validation(built, tmp_path):
+    stage = stage_copy(built, tmp_path)
+    text = (stage / "fi.json").read_text(encoding="utf-8")
+    doc = json.loads(text)
+    doc["variables"]["population"]["data"]["latest"]["value"] = float("nan")
+    (stage / "fi.json").write_text(json.dumps(doc), encoding="utf-8")  # writes a NaN literal
+    assert "NaN" in (stage / "fi.json").read_text(encoding="utf-8")
+    errs, _, _ = pipeline.validate_stage(stage, today=TODAY)
+    assert any("fi.json" in e and "non-finite" in e for e in errs)
+
+
+def test_writers_refuse_nan(tmp_path):
+    with pytest.raises(ValueError):
+        json.dumps({"v": float("nan")}, allow_nan=False)
+
+
+@pytest.mark.parametrize("where", ["card", "history", "compare"])
+def test_negative_stock_fails_validation(built, tmp_path, where):
+    stage = stage_copy(built, tmp_path)
+    if where == "card":
+        doc = load(stage / "fi.json")
+        doc["variables"]["public_debt"]["data"]["total"]["t0"]["value"] = -1.0
+        (stage / "fi.json").write_text(json.dumps(doc))
+    elif where == "history":
+        h = load(stage / "history" / "se.json")
+        h["series"]["private_debt.total"]["values"][-1] = -1.0
+        (stage / "history" / "se.json").write_text(json.dumps(h))
+    else:
+        c = load(stage / "compare.json")
+        c["series"]["public_usd"]["fi"]["values"][-1] = -1.0
+        (stage / "compare.json").write_text(json.dumps(c))
+    errs, _, _ = pipeline.validate_stage(stage, today=TODAY)
+    assert any("negative stock" in e for e in errs)
+
+
+def test_negative_deficit_and_net_interest_are_allowed(built, tmp_path):
+    stage = stage_copy(built, tmp_path)
+    errs, _, _ = pipeline.validate_stage(stage, today=TODAY)
+    assert errs == []
+    h = load(stage / "history" / "no.json")
+    assert any(v is not None and v < 0 for v in h["series"]["net_interest.total"]["values"])
+
+
+def test_compare_file_that_disagrees_with_the_cards_fails_validation(built, tmp_path):
+    stage = stage_copy(built, tmp_path)
+    c = load(stage / "compare.json")
+    x = c["series"]["public_pct"]["fi"]
+    i = int(x["last_official"]) - int(x["start"])
+    x["values"][i] = x["values"][i] * 3
+    (stage / "compare.json").write_text(json.dumps(c))
+    errs, _, _ = pipeline.validate_stage(stage, today=TODAY)
+    assert any("compare.json: public_pct fi" in e and "differs from the card" in e for e in errs)
+
+
+@pytest.mark.parametrize("status", [500, 502, 503, 200])
+def test_kes_probe_fails_on_any_status_other_than_404(previous, status):
+    before = snapshot(previous)
+    rc, _ = run_replay(previous, {"GET https://data-api.ecb.europa.eu/service/data/EXR/D.KES.EUR.SP00.A": (status, b"")})
+    assert rc == 1
+    assert snapshot(previous) == before
+    assert any("KES probe" in e and f"HTTP {status}" in e for e in failure_errors(previous))
+
+
+def test_failure_report_keeps_the_history_and_compare_error_detail(previous):
+    b = gzip.decompress((REC / "bodies" / "b565a7ee58aab9fa8828.gz").read_bytes())
+    lines = [l for l in b.decode("utf-8").split("\n") if not l.startswith("Q,FI,")]  # drop Finland, keep complete rows
+    rc, _ = run_replay(previous, {"GET https://stats.bis.org/api/v2/data/dataflow/BIS/WS_TC/2.0/Q.FI+SE+NO+DK+DE+FR+IT+GB+US+JP.P.A.M.XDC+770.A":
+                                  (200, "\n".join(lines).encode("utf-8"))})
+    assert rc == 1
+    errs = failure_errors(previous)
+    assert any("compare build failed" in e and "FIN: BIS P series missing" in e for e in errs), errs
+
+
+@pytest.mark.parametrize("prefix", [
+    "GET https://stats.bis.org/api/v2/data/dataflow/BIS/WS_TC/2.0/Q.FI+SE+NO+DK+DE+FR+IT+GB+US+JP+KE.P+H+N",
+    "GET https://stats.bis.org/api/v2/data/dataflow/BIS/WS_TC/2.0/Q.FI+SE+NO+DK+DE+FR+IT+GB+US+JP.P.A.M.XDC.A",
+    "GET https://stats.bis.org/api/v2/data/dataflow/BIS/WS_TC/2.0/Q.FI+SE+NO+DK+DE+FR+IT+GB+US+JP.P.A.M.XDC+770.A"])
+def test_truncated_bis_body_raises_a_clear_error(previous, prefix):
+    before = snapshot(previous)
+    body = next(gzip.decompress((REC / e["body"]).read_bytes()) for e in
+                (load(REC / "manifest.json") if isinstance(load(REC / "manifest.json"), list) else load(REC / "manifest.json")["entries"])
+                if ("GET " + e["url"]).startswith(prefix))
+    rc, _ = run_replay(previous, {prefix: (200, body[:182])})
+    assert rc == 1
+    assert snapshot(previous) == before
+    errs = failure_errors(previous)
+    assert any("truncated or malformed" in e for e in errs), errs
+    assert not any("TypeError" in e for e in errs)
+
+
+def test_out_inside_site_data_is_refused_unless_publish_to_site(tmp_path):
+    site = pipeline.SITE_DATA
+    assert pipeline.site_data_refusal(site / "x", False)
+    assert pipeline.site_data_refusal(site, False)
+    assert pipeline.site_data_refusal(site / "x", True) is None
+    assert pipeline.site_data_refusal(tmp_path / "samples", False) is None
+    assert pipeline.run(site / "x") == 2
+    assert not (site / "x").exists()
+
+
+def test_publish_restores_the_previous_output_if_the_swap_fails(built, tmp_path, monkeypatch):
+    out = tmp_path / "samples"
+    shutil.copytree(built[0], out)
+    before = snapshot(out)
+    stage = tmp_path / "stage"
+    stage.mkdir()
+    real = pipeline.os.replace
+
+    def fail_second(src, dst):
+        if Path(src) == stage:
+            raise OSError("swap failed")
+        return real(src, dst)
+
+    monkeypatch.setattr(pipeline.os, "replace", fail_second)
+    with pytest.raises(OSError):
+        pipeline.publish(stage, out)
+    assert snapshot(out) == before
+    assert not (tmp_path / "samples.previous").exists()

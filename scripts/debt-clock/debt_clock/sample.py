@@ -641,5 +641,5 @@ def write_samples(docs, index, out_dir):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     for d in docs:
-        (out / f"{d['country']['slug']}.json").write_text(json.dumps(d, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    (out / "index.json").write_text(json.dumps(index, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        (out / f"{d['country']['slug']}.json").write_text(json.dumps(d, indent=2, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8")
+    (out / "index.json").write_text(json.dumps(index, indent=2, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8")
