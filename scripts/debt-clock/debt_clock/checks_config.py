@@ -32,9 +32,19 @@ def _date(text, what):
 
 def positive_finite(value, what):
     """Return value as float if it is a finite number greater than 0, else raise ConfigError."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
-        raise ConfigError(f"{what} must be a finite number greater than 0, got {value!r}")
-    return float(value)
+    bad = ConfigError(f"{what} must be a finite number greater than 0, got {value!r}" if not isinstance(value, int)
+                      or isinstance(value, bool) or abs(value) < 10 ** 20 else
+                      f"{what} must be a finite number greater than 0, got an integer with {len(str(abs(value)))} digits")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise bad
+    try:
+        finite = math.isfinite(value)
+        result = float(value)
+    except OverflowError:  # an integer too large for a float, e.g. 10**400 or 1e400 written as a whole number
+        raise bad
+    if not finite or value <= 0 or not math.isfinite(result):
+        raise bad
+    return result
 
 
 def load(path=None):

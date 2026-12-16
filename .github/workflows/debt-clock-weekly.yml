@@ -1,0 +1,66 @@
+# Step 3 of team-ops #144: weekly debt clock data refresh.
+# Runs the pipeline, opens or updates a pull request with changed data, and
+# opens or updates an alert issue in this repository if anything fails.
+# Never pushes to main. Uses only the built-in GITHUB_TOKEN.
+name: Debt clock weekly refresh
+
+on:
+  schedule:
+    - cron: "17 4 * * 1"   # Mondays 04:17 UTC (06:17 Helsinki in winter, 07:17 in summer)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: debt-clock-weekly
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write        # push the data branch debt-clock-weekly-data
+      pull-requests: write   # open or update the data pull request
+      issues: write          # open or update the alert issue
+    steps:
+      - name: Check out main
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: python -m pip install -r scripts/debt-clock/requirements.txt
+
+      - name: Run the offline tests
+        working-directory: scripts/debt-clock
+        run: python -m pytest -q
+
+      - name: Refresh the data
+        id: refresh
+        working-directory: scripts/debt-clock
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          python -m debt_clock.weekly refresh 2>&1 | tee weekly-refresh.log
+          rc=${PIPESTATUS[0]}
+          if [ ! -f weekly-stage.failure.json ] && [ "$rc" -ne 0 ]; then
+            printf '{"errors": ["weekly refresh exited %s; see weekly-refresh.log"]}\n' "$rc" > weekly-stage.failure.json
+          fi
+          exit "$rc"
+
+      - name: Failure alert
+        if: failure()
+        working-directory: scripts/debt-clock
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m debt_clock.weekly alert --failure-report weekly-stage.failure.json

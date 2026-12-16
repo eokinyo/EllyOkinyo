@@ -300,3 +300,35 @@ recordings with no network; a request that was not recorded raises.
 ## Licence
 
 MIT, see `LICENSE`.
+
+## Step 3: weekly schedule and failure alert
+
+`.github/workflows/debt-clock-weekly.yml` runs every Monday at 04:17 UTC
+(06:17 Helsinki in winter) and can also be started by hand
+(`workflow_dispatch`). It checks out `main`, installs the requirements, runs
+the offline tests, then runs `python -m debt_clock.weekly refresh`.
+
+- **Refresh.** The pipeline writes to `scripts/debt-clock/weekly-stage`, with
+  the published site data `debt-clock/data` as the reference. If it fails,
+  nothing is staged, `weekly-stage.failure.json` holds the errors, and the job
+  fails.
+- **Data pull request.** If the staged data differs from `debt-clock/data` or
+  `samples/` in anything other than the run timestamps (`generated_at`,
+  `retrieved_at`), the files are copied to both places, committed on the
+  branch `debt-clock-weekly-data`, and a pull request into `main` is opened,
+  or the open one is updated. The data branch belongs to the workflow and is
+  rebuilt from `main` each week, so it is replaced with `--force-with-lease`.
+  Nothing is pushed to `main`; a reviewer merges the pull request.
+- **Failure alert.** If any step fails, the job fails and
+  `python -m debt_clock.weekly alert` opens an issue titled
+  "Debt clock weekly refresh failed" in this repository, labelled
+  `debt-clock-alert`, with the errors and a link to the run. If that issue is
+  already open, it adds a comment instead. Only the built-in `GITHUB_TOKEN`
+  and the `gh` CLI are used: no email, chat or outside service, and no new
+  secrets. The optional UN token is read from the environment only.
+- **Permissions.** The workflow defaults to `contents: read`; the job asks for
+  `contents: write`, `pull-requests: write` and `issues: write`. Actions are
+  pinned to commit SHAs.
+- **Local guard.** `weekly refresh` and `weekly alert` refuse to run (exit 2)
+  outside GitHub Actions, that is unless `GITHUB_ACTIONS=true`, so a local run
+  cannot push a branch or open an issue.

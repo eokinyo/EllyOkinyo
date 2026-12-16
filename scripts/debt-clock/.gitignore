@@ -2,3 +2,6 @@ __pycache__/
 .venv/
 .pytest_cache/
 .cache/
+weekly-stage/
+weekly-stage.failure.json
+weekly-refresh.log
