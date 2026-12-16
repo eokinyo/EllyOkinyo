@@ -4,8 +4,9 @@
     python -m debt_clock.weekly alert     # after a failed run: open or update the alert issue
 
 refresh
-  Runs `debt_clock.pipeline` into a staging directory, with the published site
-  data (debt-clock/data) as the jump-check reference. If the pipeline fails,
+  Runs `debt_clock.pipeline` into a staging directory. The pipeline's jump check
+  compares consecutive official anchors inside each history file; it does not
+  compare with the published site data. If the pipeline fails,
   nothing is staged and the exit code is 1. If it passes, the staged files are
   compared with debt-clock/data and scripts/debt-clock/samples, ignoring the
   run timestamps (generated_at, retrieved_at). When something other than
@@ -104,7 +105,7 @@ def refresh(repo=REPO, runner=run_cmd, pipeline_run=None):
         report.unlink()
     try:
         prun = pipeline_run or pipeline.run
-        rc = prun(stage, previous=site)
+        rc = prun(stage)
         if rc != 0:
             print(f"weekly refresh: the pipeline failed (exit {rc}); nothing staged", file=sys.stderr)
             set_output("result", "pipeline-failed")
@@ -132,7 +133,7 @@ def refresh(repo=REPO, runner=run_cmd, pipeline_run=None):
                 "Changed files, apart from run timestamps:\n" + "\n".join(f"- `{f}`" for f in changed) +
                 "\n\nThe pipeline validated every file before writing it. For review; do not merge without review.")
         existing = runner(["gh", "pr", "list", "--head", DATA_BRANCH, "--base", "main", "--state", "open",
-                           "--json", "number", "--jq", ".[].number"], cwd=repo).stdout.split()
+                           "--limit", "100", "--json", "number", "--jq", ".[].number"], cwd=repo).stdout.split()
         if existing:
             runner(["gh", "pr", "edit", existing[0], "--body", body], cwd=repo)
             print(f"weekly refresh: updated pull request #{existing[0]} ({len(changed)} changed files)")
@@ -159,6 +160,17 @@ def failure_detail(samples_failure):
     return "\n".join(f"- {e}" for e in errs) or "The failure report lists no errors."
 
 
+def failed_steps(outcomes):
+    """STEP_OUTCOMES is "name=outcome; name=outcome". Return the names whose outcome is failure."""
+    out = []
+    for part in (outcomes or "").split(";"):
+        if "=" in part:
+            name, outcome = part.rsplit("=", 1)
+            if outcome.strip() == "failure":
+                out.append(name.strip())
+    return out
+
+
 def alert(failure_report, runner=run_cmd, env=None):
     env = os.environ if env is None else env
     if env.get("GITHUB_ACTIONS") != "true":
@@ -168,15 +180,21 @@ def alert(failure_report, runner=run_cmd, env=None):
     run_url = ""
     if repo and env.get("GITHUB_RUN_ID"):
         run_url = f"{env.get('GITHUB_SERVER_URL', 'https://github.com')}/{repo}/actions/runs/{env['GITHUB_RUN_ID']}"
+    failed = failed_steps(env.get("STEP_OUTCOMES"))
+    step_line = ("Failed step: " + ", ".join(failed) + "\n\n") if failed else "Failed step: not reported\n\n"
+    detail = failure_detail(failure_report)
+    if failed and "Refresh the data" not in failed and not Path(failure_report).exists():
+        detail = "The pipeline did not run, because an earlier step failed. See the workflow run log."
     text = (f"The weekly debt clock refresh failed at {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M')} UTC. "
             "The published data was not changed.\n\n"
+            + step_line
             + (f"Workflow run: {run_url}\n\n" if run_url else "")
-            + "Errors:\n" + failure_detail(failure_report) + "\n")
-    labels = runner(["gh", "label", "list", "--json", "name", "--jq", ".[].name"], check=False).stdout.split("\n")
+            + "Errors:\n" + detail + "\n")
+    labels = runner(["gh", "label", "list", "--limit", "1000", "--json", "name", "--jq", ".[].name"], check=False).stdout.split("\n")
     if ALERT_LABEL not in labels:
         runner(["gh", "label", "create", ALERT_LABEL, "--color", "B60205",
                 "--description", "Debt clock weekly refresh failure (team-ops #144)"], check=False)
-    open_issues = runner(["gh", "issue", "list", "--state", "open", "--label", ALERT_LABEL, "--json", "number,title",
+    open_issues = runner(["gh", "issue", "list", "--limit", "1000", "--state", "open", "--label", ALERT_LABEL, "--json", "number,title",
                           "--jq", f'.[] | select(.title == "{ALERT_TITLE}") | .number']).stdout.split()
     if open_issues:
         runner(["gh", "issue", "comment", open_issues[0], "--body", text], input_text=None)

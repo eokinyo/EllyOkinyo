@@ -26,6 +26,7 @@ jobs:
       issues: write          # open or update the alert issue
     steps:
       - name: Check out main
+        id: checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
         with:
           ref: main
@@ -33,14 +34,17 @@ jobs:
           persist-credentials: true
 
       - name: Set up Python
+        id: setup
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
         with:
           python-version: "3.13"
 
       - name: Install dependencies
+        id: install
         run: python -m pip install -r scripts/debt-clock/requirements.txt
 
       - name: Run the offline tests
+        id: tests
         working-directory: scripts/debt-clock
         run: python -m pytest -q
 
@@ -63,4 +67,10 @@ jobs:
         working-directory: scripts/debt-clock
         env:
           GH_TOKEN: ${{ github.token }}
+          STEP_OUTCOMES: >-
+            Check out main=${{ steps.checkout.outcome }};
+            Set up Python=${{ steps.setup.outcome }};
+            Install dependencies=${{ steps.install.outcome }};
+            Run the offline tests=${{ steps.tests.outcome }};
+            Refresh the data=${{ steps.refresh.outcome }}
         run: python -m debt_clock.weekly alert --failure-report weekly-stage.failure.json

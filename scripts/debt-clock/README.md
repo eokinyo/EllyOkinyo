@@ -309,7 +309,8 @@ MIT, see `LICENSE`.
 the offline tests, then runs `python -m debt_clock.weekly refresh`.
 
 - **Refresh.** The pipeline writes to `scripts/debt-clock/weekly-stage`, with
-  the published site data `debt-clock/data` as the reference. If it fails,
+  The pipeline's jump check compares consecutive official anchors inside each
+  history file; it does not compare with the published site data. If it fails,
   nothing is staged, `weekly-stage.failure.json` holds the errors, and the job
   fails.
 - **Data pull request.** If the staged data differs from `debt-clock/data` or
@@ -323,7 +324,9 @@ the offline tests, then runs `python -m debt_clock.weekly refresh`.
   `python -m debt_clock.weekly alert` opens an issue titled
   "Debt clock weekly refresh failed" in this repository, labelled
   `debt-clock-alert`, with the errors and a link to the run. If that issue is
-  already open, it adds a comment instead. Only the built-in `GITHUB_TOKEN`
+  already open, it adds a comment instead. The issue or comment names the
+  step that failed (from the workflow's step outcomes), so a failure in the
+  offline tests or setup is named even though no failure report exists. Only the built-in `GITHUB_TOKEN`
   and the `gh` CLI are used: no email, chat or outside service, and no new
   secrets. The optional UN token is read from the environment only.
 - **Permissions.** The workflow defaults to `contents: read`; the job asks for

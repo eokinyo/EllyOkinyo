@@ -193,3 +193,39 @@ def test_huge_integer_in_config_fails_the_run_with_a_report(tmp_path):
     assert rc == 1
     report = json.loads((tmp_path / "samples.failure.json").read_text())
     assert any("config error" in e and "finite" in e for e in report["errors"])
+
+
+# ------------------------------------------------------------------ Rauta's review of PR #44 (comment 7783057251)
+def alert_body(fake):
+    calls = [c for c in fake.calls if c[:3] in (["gh", "issue", "create"], ["gh", "issue", "comment"])]
+    assert len(calls) == 1
+    return calls[0][calls[0].index("--body") + 1]
+
+
+def test_alert_names_the_failed_offline_test_step(tmp_path):
+    env = dict(ENV, STEP_OUTCOMES="Check out main=success; Set up Python=success; Install dependencies=success; "
+                                  "Run the offline tests=failure; Refresh the data=skipped")
+    fake = FakeRunner({"gh label list": "debt-clock-alert\n", "gh issue list": ""})
+    assert weekly.alert(tmp_path / "missing.json", runner=fake, env=env) == 0
+    body = alert_body(fake)
+    assert "Failed step: Run the offline tests" in body
+    assert "The pipeline did not run" in body
+    assert "No failure report was written" not in body
+
+
+def test_alert_names_the_failed_refresh_step_and_keeps_the_report(tmp_path):
+    report = tmp_path / "weekly-stage.failure.json"
+    report.write_text(json.dumps({"errors": ["fi/public_debt: stale"]}))
+    env = dict(ENV, STEP_OUTCOMES="Run the offline tests=success; Refresh the data=failure")
+    fake = FakeRunner({"gh label list": "debt-clock-alert\n", "gh issue list": "9\n"})
+    assert weekly.alert(report, runner=fake, env=env) == 0
+    body = alert_body(fake)
+    assert "Failed step: Refresh the data" in body and "fi/public_debt: stale" in body
+
+
+def test_gh_list_calls_pass_a_limit(tmp_path):
+    fake = FakeRunner({"gh label list": "debt-clock-alert\n", "gh issue list": ""})
+    weekly.alert(tmp_path / "missing.json", runner=fake, env=ENV)
+    for c in fake.calls:
+        if c[:3] in (["gh", "label", "list"], ["gh", "issue", "list"]):
+            assert "--limit" in c, c
