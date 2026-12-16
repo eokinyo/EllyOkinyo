@@ -307,8 +307,8 @@ def set_history(stage, slug, series, prev_value, last_value):
 
 def jumps(stage, max_jump=None, config=None):
     errs, notes = [], []
-    overrides = pipeline.checks_config.load(config)["jump_overrides"]
-    pipeline._jump_checks(stage, max_jump, overrides, errs, notes)
+    cfg = pipeline.checks_config.load(config)
+    pipeline._jump_checks(stage, max_jump, cfg["jump_overrides"], errs, notes, cfg["flow_share"], TODAY)
     return errs, notes
 
 
@@ -331,7 +331,7 @@ def test_per_series_override_allows_a_larger_jump_only_for_that_series(built, tm
     set_history(stage, "fi", "public_debt.total", 100e9, 130e9)
     set_history(stage, "se", "public_debt.total", 100e9, 130e9)
     cfg = write_config(tmp_path, jump_overrides=load(CONFIG)["jump_overrides"] + [
-        {"country": "fi", "series": "public_debt.total", "max_jump": 0.35, "reason": "test override"}])
+        {"country": "fi", "series": "public_debt.total", "max_jump": 0.35, "reason": "test override", "review_by": "2027-12-31"}])
     errs, notes = jumps(stage, config=cfg)
     assert not any("fi/public_debt.total" in e for e in errs)
     assert any(n.startswith("jump fi/public_debt.total") for n in notes)
@@ -339,7 +339,7 @@ def test_per_series_override_allows_a_larger_jump_only_for_that_series(built, tm
 
 
 def test_override_without_a_reason_is_rejected(built, tmp_path):
-    cfg = write_config(tmp_path, jump_overrides=[{"country": "fi", "series": "public_debt.total", "max_jump": 0.5}])
+    cfg = write_config(tmp_path, jump_overrides=[{"country": "fi", "series": "public_debt.total", "max_jump": 0.5, "review_by": "2027-12-31"}])
     with pytest.raises(pipeline.checks_config.ConfigError):
         jumps(built[0], config=cfg)
 
@@ -551,3 +551,133 @@ def test_publish_restores_the_previous_output_if_the_swap_fails(built, tmp_path,
         pipeline.publish(stage, out)
     assert snapshot(out) == before
     assert not (tmp_path / "samples.previous").exists()
+
+
+# ------------------------------------------------------------------ flow rule (Rauta, 16 Dec 2026, after 04a6bd0)
+SEVEN = [("fi", "net_interest.total"), ("se", "net_interest.total"), ("no", "net_interest.total"),
+         ("dk", "deficit.total"), ("uk", "net_interest.total"), ("jp", "deficit.total"), ("jp", "net_interest.total")]
+
+
+def set_stock(stage, slug, year, value):
+    p = stage / "history" / f"{slug}.json"
+    h = load(p)
+    d = h["series"]["public_debt.total"]
+    d["values"][int(year) - int(d["start"])] = None if value is None else value / d["mult"]
+    p.write_text(json.dumps(h))
+
+
+def flow_override(country, series, **kw):
+    e = {"country": country, "series": series, "max_jump": 0.05, "reason": "test exception", "review_by": "2027-12-31"}
+    e.update(kw)
+    return e
+
+
+def test_flow_passes_under_the_new_rule(built, tmp_path):
+    stage = stage_copy(built, tmp_path)
+    set_stock(stage, "fi", 2025, 100e9)
+    set_history(stage, "fi", "net_interest.total", 1e9, 2.5e9)  # change 1.5e9 = 1.5% of stock; relative change 150%
+    errs, _ = jumps(stage)
+    assert not any("fi/net_interest.total" in e for e in errs), errs
+
+
+def test_flow_fails_under_the_new_rule(built, tmp_path):
+    stage = stage_copy(built, tmp_path)
+    set_stock(stage, "fi", 2025, 100e9)
+    set_history(stage, "fi", "deficit.total", 1e9, 7e9)  # change 6e9 = 6% of stock
+    errs, _ = jumps(stage)
+    assert any(e.startswith("fi/deficit.total: flow change") and "above 5.00% (flow rule)" in e for e in errs), errs
+
+
+@pytest.mark.parametrize("stock", [None, 0])
+def test_flow_fails_when_the_debt_stock_is_missing_or_zero(built, tmp_path, stock):
+    stage = stage_copy(built, tmp_path)
+    set_stock(stage, "se", 2025, stock)
+    errs, _ = jumps(stage)
+    assert any(e.startswith("se/deficit.total") and "cannot be applied" in e for e in errs), errs
+    assert any(e.startswith("se/net_interest.total") and "cannot be applied" in e for e in errs), errs
+
+
+def test_recorded_run_passes_with_no_overrides(built):
+    out, _ = built  # the fixture asserts that the replayed run exits 0
+    assert load(CONFIG)["jump_overrides"] == []
+    assert pipeline.checks_config.load()["flow_share"] == 0.05
+    errs, _, _ = pipeline.validate_stage(out, today=TODAY)
+    assert errs == []
+
+
+def test_the_seven_recorded_flow_series_under_the_new_rule_without_overrides(built):
+    out, _ = built
+    assert load(CONFIG)["jump_overrides"] == []
+    failing = []
+    errs, _ = jumps(out)
+    for slug, name in SEVEN + [("no", "deficit.total")]:
+        if any(e.startswith(f"{slug}/{name}") for e in errs):
+            failing.append(f"{slug}/{name}")
+    assert failing == [], failing
+
+
+def last_two(stage, slug, series):
+    h = load(stage / "history" / f"{slug}.json")
+    sr = h["series"][series]
+    i = pipeline._period_index(sr["start"], sr["freq"], sr["last_official"])
+    return sr["values"][i - 1] * sr["mult"], sr["values"][i] * sr["mult"]
+
+
+def test_unit_slip_times_1000_on_one_flow_fails(built, tmp_path):
+    stage = stage_copy(built, tmp_path)
+    a, b = last_two(stage, "uk", "net_interest.total")
+    set_history(stage, "uk", "net_interest.total", a, b * 1000)
+    errs, _ = jumps(stage)
+    assert any(e.startswith("uk/net_interest.total: flow change") for e in errs), errs
+
+
+def test_sign_flip_on_one_flow_fails(built, tmp_path):
+    stage = stage_copy(built, tmp_path)
+    a, b = last_two(stage, "dk", "deficit.total")
+    assert a < 0 and b < 0  # Denmark ran a surplus in both years
+    set_history(stage, "dk", "deficit.total", a, -b)
+    errs, _ = jumps(stage)
+    assert any(e.startswith("dk/deficit.total: flow change") for e in errs), errs
+
+
+@pytest.mark.parametrize("share,fails", [(0.0501, True), (0.0499, False)])
+def test_flow_limit_boundary_at_5_percent(built, tmp_path, share, fails):
+    stage = stage_copy(built, tmp_path)
+    set_stock(stage, "fi", 2025, 100e9)
+    set_history(stage, "fi", "deficit.total", 1e9, 1e9 + share * 100e9)
+    errs, _ = jumps(stage)
+    assert any(e.startswith("fi/deficit.total: flow change") for e in errs) == fails, errs
+
+
+def test_max_jump_does_not_change_the_flow_rule(built, tmp_path):
+    stage = stage_copy(built, tmp_path)
+    set_stock(stage, "fi", 2025, 100e9)
+    set_history(stage, "fi", "deficit.total", 1e9, 7e9)  # 6% of stock
+    errs, _ = jumps(stage, max_jump=10.0)
+    assert any(e.startswith("fi/deficit.total: flow change") for e in errs)
+
+
+def test_flow_override_with_reason_and_review_by_applies(built, tmp_path):
+    stage = stage_copy(built, tmp_path)
+    set_stock(stage, "fi", 2025, 100e9)
+    set_history(stage, "fi", "deficit.total", 1e9, 7e9)  # 6% of stock
+    cfg = write_config(tmp_path, jump_overrides=[flow_override("fi", "deficit.total", max_jump=0.07)])
+    errs, notes = jumps(stage, config=cfg)
+    assert not any("fi/deficit.total" in e for e in errs), errs
+
+
+@pytest.mark.parametrize("bad", [
+    {k: v for k, v in flow_override("fi", "deficit.total").items() if k != "review_by"},
+    {k: v for k, v in flow_override("fi", "deficit.total").items() if k != "reason"},
+    flow_override("fi", "deficit.total", review_by="31/12/2027"),
+])
+def test_override_missing_a_field_is_rejected(built, tmp_path, bad):
+    cfg = write_config(tmp_path, jump_overrides=[bad])
+    with pytest.raises(pipeline.checks_config.ConfigError):
+        jumps(built[0], config=cfg)
+
+
+def test_expired_override_fails_the_run(built, tmp_path):
+    cfg = write_config(tmp_path, jump_overrides=[flow_override("fi", "deficit.total", review_by="2026-12-15")])
+    errs, _ = jumps(built[0], config=cfg)
+    assert any("jump_overrides fi/deficit.total: expired on review_by 2026-12-15" in e for e in errs), errs

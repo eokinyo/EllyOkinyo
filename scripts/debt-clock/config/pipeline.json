@@ -8,48 +8,7 @@
       "review_by": "2027-05-31"
     }
   ],
-  "jump_overrides": [
-    {
-      "country": "fi",
-      "series": "net_interest.total",
-      "max_jump": 3.95,
-      "reason": "Annual flow; the latest two official years differ by more than 25%, which is a real movement in the source data, not a data error. Override set just above the change seen on 16 Dec 2026, so a larger jump still fails. Seen: 1.82e+08 to 8.94e+08."
-    },
-    {
-      "country": "se",
-      "series": "net_interest.total",
-      "max_jump": 0.5,
-      "reason": "Annual flow; the latest two official years differ by more than 25%, which is a real movement in the source data, not a data error. Override set just above the change seen on 16 Dec 2026, so a larger jump still fails. Seen: 8.13939e+09 to 4.0773e+09."
-    },
-    {
-      "country": "no",
-      "series": "net_interest.total",
-      "max_jump": 0.56,
-      "reason": "Annual flow; the latest two official years differ by more than 25%, which is a real movement in the source data, not a data error. Override set just above the change seen on 16 Dec 2026, so a larger jump still fails. Seen: -1.75331e+11 to -2.72292e+11."
-    },
-    {
-      "country": "uk",
-      "series": "net_interest.total",
-      "max_jump": 0.35,
-      "reason": "Annual flow; the latest two official years differ by more than 25%, which is a real movement in the source data, not a data error. Override set just above the change seen on 16 Dec 2026, so a larger jump still fails. Seen: 5.8754e+10 to 7.9288e+10."
-    },
-    {
-      "country": "jp",
-      "series": "net_interest.total",
-      "max_jump": 0.47,
-      "reason": "Annual flow; the latest two official years differ by more than 25%, which is a real movement in the source data, not a data error. Override set just above the change seen on 16 Dec 2026, so a larger jump still fails. Seen: 1.382e+12 to 7.355e+11."
-    },
-    {
-      "country": "dk",
-      "series": "deficit.total",
-      "max_jump": 0.27,
-      "reason": "Annual flow; the latest two official years differ by more than 25%, which is a real movement in the source data, not a data error. Override set just above the change seen on 16 Dec 2026, so a larger jump still fails. Seen: -1.23505e+11 (2024) to -9.0924e+10 (2025)."
-    },
-    {
-      "country": "jp",
-      "series": "deficit.total",
-      "max_jump": 0.29,
-      "reason": "Annual flow; the latest two official years differ by more than 25%, which is a real movement in the source data, not a data error. Override set just above the change seen on 16 Dec 2026, so a larger jump still fails. Seen: 1.46991e+13 (2023) to 1.05517e+13 (2024)."
-    }
-  ]
+  "jump_overrides": [],
+  "_flow_max_jump_share_of_stock_comment": "Rauta, 16 Dec 2026: 0.05. The flow check catches bad data such as unit or scale slips, sign flips and wrong series, all of which land far above 5% of the debt stock. The largest real move as of 16 Dec 2026 was the DK deficit at 3.81% of its debt stock. No exceptions are allowed.",
+  "flow_max_jump_share_of_stock": 0.05
 }

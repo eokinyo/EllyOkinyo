@@ -190,7 +190,7 @@ whose primary source has no rows gets an explicit gap, never another source.
 python -m debt_clock.pipeline                 # live sources, writes samples/
 python -m debt_clock.pipeline --out DIR       # write somewhere else
 python -m debt_clock.pipeline --record DIR    # also record every live response into DIR
-python -m debt_clock.pipeline --max-jump 0.2  # CLI override of the 25% jump tolerance, for every series
+python -m debt_clock.pipeline --max-jump 0.2  # CLI override of the 25% jump tolerance, for stock series only
 python -m debt_clock.pipeline --config FILE   # another checks config (default config/pipeline.json)
 ```
 
@@ -218,29 +218,49 @@ errors.
   April 2027 (the IMF says the WEO is published twice a year, in April and
   October); the exact day is not verified from an official IMF source.
   `review_by` is 2027-05-31.
-- **Jump checks** (same decision). On by default, with a tolerance of 25%.
-  For every series in the history files, the check compares the last official
-  anchor with the official anchor before it (the previous non-null value).
-  Tolerance order: `--max-jump` (CLI), if given, applies to every series;
-  otherwise a per-series entry in `jump_overrides` in `config/pipeline.json`
-  (each needs `country`, `series`, `max_jump` > 0 and a `reason`); otherwise
-  25%.
-- **Zero and negative anchors.** The relative change is
-  `|new - old| / |old|`, so the sign of the anchors does not matter and a
-  change is judged by its size relative to the previous anchor's size. If the
+- **Jump checks, stock series** (Rauta's decision, team-ops #144, 16 Dec 2026).
+  On by default, with a tolerance of 25%. For every history series other than
+  the flows below, the check compares the last official anchor with the
+  official anchor before it (the previous non-null value). `--max-jump` (CLI)
+  replaces the 25% for these stock series. A per-series entry in
+  `jump_overrides` replaces it for that series only.
+- **Jump checks, flow series** (deficit.total and net_interest.total). A flow
+  fails when `|new - old|` between its last two official anchors is greater
+  than `flow_max_jump_share_of_stock` times the same country's public debt
+  stock (`public_debt.total`). The default is 0.05 and is set in
+  `config/pipeline.json`, with the reason beside it: the check catches bad
+  data such as unit or scale slips, sign flips and wrong series, all of which
+  land far above 5% of the debt stock. The largest real move as of
+  16 Dec 2026 was the DK deficit at 3.81% of its debt stock. No exceptions
+  are allowed. The debt stock is taken at the **latest** anchor
+  year of the flow (2025 for most countries, 2024 for Japan). If that debt
+  stock is missing or 0, the run fails; it never passes silently.
+  `--max-jump` does **not** change the flow rule, because it is a relative
+  tolerance and the flow limit is a share of the debt stock. Change the flow
+  limit in the config instead.
+- **Per-series overrides** are only for real exceptions. Each needs `country`,
+  `series`, `max_jump`, `reason` and `review_by` (`YYYY-MM-DD`), validated like
+  `known_stale`: a missing or empty field or a bad date is a config error, and
+  an override whose `review_by` has passed fails the run. For a stock,
+  `max_jump` is a relative change; for a flow, it is a share of the debt stock.
+  The list is empty: Rauta allows no exceptions (16 Dec 2026).
+- **Zero and negative anchors** (stock rule). The relative change is
+  `|new - old| / |old|`, so the sign of the anchors does not matter. If the
   previous anchor is 0, the relative change is undefined: 0 to 0 passes, and
   any other new value fails.
-- **Series over 25% on 16 Dec 2026.** Seven annual flow series changed by more
-  than 25% between their last two official years: Finland net interest
-  (182m to 894m EUR, +391.2%), Sweden net interest (8.14bn to 4.08bn SEK,
-  -49.9%), Norway net interest (-175.3bn to -272.3bn NOK, -55.3%), Denmark
-  deficit (-123.5bn to -90.9bn DKK, -26.4% in size), UK net interest
-  (58.8bn to 79.3bn GBP, +34.9%), Japan deficit (14.70tn to 10.55tn JPY,
-  -28.2%) and Japan net interest (1.382tn to 0.736tn JPY, -46.8%). The
-  default was not loosened. Each has a per-series override set just above the
-  change seen, with the reason, so a larger jump still fails. Whether flow
-  series (deficit, net interest) should use the same 25% as debt stocks is
-  for Rauta to confirm.
+- **Recorded data on 16 Dec 2026 under the flow rule (5%).** All 8 flows pass,
+  with no overrides.
+
+  | series | flow, previous to last | Δflow | public debt stock (latest year) | share | result |
+  |---|---|---|---|---|---|
+  | fi/net_interest.total | 0.182 to 0.894 bn EUR (2024 to 2025) | 0.712 bn | 249.147 bn EUR (2025) | 0.29% | pass |
+  | se/net_interest.total | 8.139 to 4.077 bn SEK (2024 to 2025) | 4.062 bn | 2,295.38 bn SEK (2025) | 0.18% | pass |
+  | no/net_interest.total | -175.331 to -272.292 bn NOK (2024 to 2025) | 96.962 bn | 2,976.12 bn NOK (2025) | 3.26% | pass |
+  | dk/deficit.total | -123.505 to -90.924 bn DKK (2024 to 2025) | 32.581 bn | 855.20 bn DKK (2025) | 3.81% | pass |
+  | uk/net_interest.total | 58.754 to 79.288 bn GBP (2024 to 2025) | 20.534 bn | 3,107.18 bn GBP (2025) | 0.66% | pass |
+  | jp/deficit.total | 14,699.1 to 10,551.7 bn JPY (2023 to 2024) | 4,147.4 bn | 1,360,333 bn JPY (2024) | 0.30% | pass |
+  | jp/net_interest.total | 1,382.0 to 735.5 bn JPY (2023 to 2024) | 646.5 bn | 1,360,333 bn JPY (2024) | 0.05% | pass |
+  | no/deficit.total (not one of the 7) | -693.821 to -584.760 bn NOK (2024 to 2025) | 109.061 bn | 2,976.12 bn NOK (2025) | 3.66% | pass |
 
 ### Checks added after Rauta's line review (comment 7780504185)
 

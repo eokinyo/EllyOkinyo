@@ -310,12 +310,47 @@ def jump_change(old, new):
     return abs(new - old) / abs(old)
 
 
-def _jump_checks(stage, max_jump, overrides, errs, notes):
+FLOW_SERIES = ("deficit.total", "net_interest.total")
+
+
+def _override_for(key, overrides, today, errs):
+    """The override for key, or None. An override whose review_by has passed fails the run."""
+    e = overrides.get(key)
+    if e is None:
+        return None
+    if date.fromisoformat(e["review_by"]) < today:
+        errs.append(f"jump_overrides {key}: expired on review_by {e['review_by']}")
+        return None
+    return e
+
+
+def _stock_at(h, year):
+    d = h["series"].get("public_debt.total")
+    if d is None or d.get("freq") != "A":
+        return None
+    i = int(year) - int(d["start"])
+    if i < 0 or i >= len(d["values"]) or d["values"][i] is None:
+        return None
+    return d["values"][i] * d["mult"]
+
+
+def _jump_checks(stage, max_jump, overrides, errs, notes, flow_share=None, today=None):
     """Compare the last official anchor of every history series with the official anchor before it.
 
-    Tolerance order: --max-jump (CLI) for every series if given; otherwise a per-series config override;
-    otherwise the default MAX_JUMP (25%).
+    Stocks keep the relative rule: |new - old| / |old| must not exceed 25%.
+    Flows (deficit.total, net_interest.total) use the flow rule: |new - old| must not exceed
+    flow_max_jump_share_of_stock (default 0.05) times the same country's public debt stock in the
+    latest anchor year of the flow. A missing or zero debt stock fails the run.
+
+    --max-jump replaces the 25% relative tolerance of the stock series only. It does not change the
+    flow rule, whose limit is a share of the debt stock, not a relative change.
+    A per-series override replaces the limit of that series (relative for a stock, share of stock
+    for a flow) and must have a review_by date that has not passed.
     """
+    flow_share = checks_config.FLOW_SHARE if flow_share is None else flow_share
+    today = today or datetime.now(timezone.utc).date()
+    for key in overrides:
+        _override_for(key, overrides, today, errs)
     for slug in SLUGS:
         path = stage / "history" / f"{slug}.json"
         if not path.exists():
@@ -332,22 +367,42 @@ def _jump_checks(stage, max_jump, overrides, errs, notes):
             if j < 0:
                 continue
             key = f"{slug}/{name}"
-            if max_jump is not None:
-                tol, src = max_jump, "--max-jump"
-            elif key in overrides:
-                tol, src = overrides[key]["max_jump"], "config override"
-            else:
-                tol, src = MAX_JUMP, "default"
             a, b = vals[j] * mult, vals[i] * mult
             la = _period_label(sr["start"], sr["freq"], j)
             lb = _period_label(sr["start"], sr["freq"], i)
+            ov = overrides.get(key)
+            ov_ok = ov is not None and date.fromisoformat(ov["review_by"]) >= today
+            if name in FLOW_SERIES:
+                year = lb[:4]
+                stock = _stock_at(h, year)
+                if stock is None or stock == 0:
+                    errs.append(f"{key}: public debt stock for {year} is {'missing' if stock is None else '0'}; "
+                                "the flow jump check cannot be applied")
+                    continue
+                share = abs(b - a) / stock
+                if ov_ok:
+                    tol, src = ov["max_jump"], "config override"
+                else:
+                    tol, src = flow_share, "flow rule"
+                if share > tol:
+                    errs.append(f"{key}: flow change of {abs(b - a):.6g} from {a:.6g} ({la}) to {b:.6g} ({lb}) is "
+                                f"{share:.2%} of the public debt stock {stock:.6g} ({year}), above {tol:.2%} ({src})")
+                elif src == "config override":
+                    notes.append(f"jump {key}: {share:.2%} of stock within the config override {tol:.2%} ({ov['reason']})")
+                continue
+            if max_jump is not None:
+                tol, src = max_jump, "--max-jump"
+            elif ov_ok:
+                tol, src = ov["max_jump"], "config override"
+            else:
+                tol, src = MAX_JUMP, "default"
             change = jump_change(a, b)
             if change is None:
                 errs.append(f"{key}: previous official anchor {la} is 0 and {lb} is {b}; relative change undefined")
             elif change > tol:
                 errs.append(f"{key}: jump of {change:.1%} from {a:.6g} ({la}) to {b:.6g} ({lb}) exceeds {tol:.1%} ({src})")
             elif src == "config override":
-                notes.append(f"jump {key}: {change:.1%} within the config override {tol:.1%} ({overrides[key]['reason']})")
+                notes.append(f"jump {key}: {change:.1%} within the config override {tol:.1%} ({ov['reason']})")
 
 
 def validate_stage(stage, today=None, previous=None, max_jump=None, stale_months=STALE_MONTHS, config=None):
@@ -399,7 +454,7 @@ def validate_stage(stage, today=None, previous=None, max_jump=None, stale_months
         _finite_checks(comp, "compare.json", errs)
     _negative_stock_checks(stage, errs)
     _compare_gate(stage, errs)
-    _jump_checks(stage, max_jump, cfg["jump_overrides"], errs, notes)
+    _jump_checks(stage, max_jump, cfg["jump_overrides"], errs, notes, cfg["flow_share"], today)
     listed = [f"{e['country']}/{e['series']}: review by {e['review_by']}; next release: {e['next_release']}; reason: {e['reason']}"
               for e in cfg["known_stale"]]
     notes += ["known_stale list: " + (x if listed else "empty") for x in (listed or [""])]
@@ -513,7 +568,7 @@ def main(argv=None):
     ap.add_argument("--out", default=str(DEFAULT_OUT))
     ap.add_argument("--record", default=None, metavar="DIR", help="also record every live response into DIR")
     ap.add_argument("--previous", default=None, metavar="DIR", help="kept for compatibility; the jump check uses consecutive official anchors")
-    ap.add_argument("--max-jump", type=float, default=None, help=f"CLI override of the jump tolerance for every series (default {MAX_JUMP:.0%}, or a per-series config override)")
+    ap.add_argument("--max-jump", type=float, default=None, help=f"CLI override of the stock jump tolerance (default {MAX_JUMP:.0%}, or a per-series config override)")
     ap.add_argument("--publish-to-site", action="store_true", help="allow --out inside debt-clock/data")
     ap.add_argument("--config", default=None, metavar="FILE", help="checks config (default config/pipeline.json)")
     ap.add_argument("--stale-months", type=int, default=STALE_MONTHS)

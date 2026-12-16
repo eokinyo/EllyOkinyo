@@ -4,14 +4,19 @@ known_stale: series that may be stale without failing the run. Each entry needs
 country (slug), series, reason, next_release and review_by (YYYY-MM-DD). After
 review_by the entry no longer exempts the series and the run fails again.
 
-jump_overrides: per-series jump tolerances, each with a reason. Keyed by
-"<slug>/<series>", for example "fi/net_interest.total".
+jump_overrides: per-series exceptions, only for real exceptions. Each needs country,
+series, max_jump, reason and review_by (YYYY-MM-DD), validated like known_stale.
+For a stock series max_jump is a relative change; for a flow series (deficit,
+net_interest) it is a share of the public debt stock. Keyed by "<slug>/<series>".
+
+flow_max_jump_share_of_stock: the flow rule limit (default 0.05).
 """
 import json
 from datetime import date
 from pathlib import Path
 
 CONFIG = Path(__file__).resolve().parent.parent / "config" / "pipeline.json"
+FLOW_SHARE = 0.05
 KNOWN_STALE_FIELDS = ("country", "series", "reason", "next_release", "review_by")
 
 
@@ -56,9 +61,10 @@ def load(path=None):
     for i, e in enumerate(overrides):
         if not isinstance(e, dict):
             raise ConfigError(f"jump_overrides[{i}] must be an object")
-        for f in ("country", "series", "reason"):
+        for f in ("country", "series", "reason", "review_by"):
             if not isinstance(e.get(f), str) or not e[f].strip():
                 raise ConfigError(f"jump_overrides[{i}]: field {f!r} is missing or empty")
+        _date(e["review_by"], f"jump_overrides[{i}].review_by")
         mj = e.get("max_jump")
         if not isinstance(mj, (int, float)) or isinstance(mj, bool) or mj <= 0:
             raise ConfigError(f"jump_overrides[{i}]: max_jump must be a positive number")
@@ -66,4 +72,7 @@ def load(path=None):
         if key in ov:
             raise ConfigError(f"jump_overrides: duplicate entry for {key}")
         ov[key] = e
-    return {"known_stale": known, "jump_overrides": ov}
+    share = cfg.get("flow_max_jump_share_of_stock", FLOW_SHARE)
+    if not isinstance(share, (int, float)) or isinstance(share, bool) or share <= 0:
+        raise ConfigError("flow_max_jump_share_of_stock must be a positive number")
+    return {"known_stale": known, "jump_overrides": ov, "flow_share": share}
