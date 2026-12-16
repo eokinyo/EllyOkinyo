@@ -184,6 +184,119 @@ whose primary source has no rows gets an explicit gap, never another source.
 5. Negative counters (Norway): the counter is clamped in time to [t0.anchor, t1.anchor]. Display rule: never show a minus sign; flip the label ("Budget surplus this year", "Net interest received this year") and count up the absolute value.
 6. Pension contributions follow the spec (Finland and the US only). The OECD Table 29 D61 series from step 1 is kept as a cross-check row.
 
+## Step 2: fetch, validate and write (`python -m debt_clock.pipeline`)
+
+```sh
+python -m debt_clock.pipeline                 # live sources, writes samples/
+python -m debt_clock.pipeline --out DIR       # write somewhere else
+python -m debt_clock.pipeline --record DIR    # also record every live response into DIR
+python -m debt_clock.pipeline --max-jump 0.2  # CLI value for the 25% jump tolerance, for stock series only
+python -m debt_clock.pipeline --config FILE   # another checks config (default config/pipeline.json)
+```
+
+One run fetches every official source, builds the 11 country files and
+`index.json` (schema 1.1.0), the 11 history files and `compare.json` (schema
+1.2.0) in a staging directory, validates them, and only then replaces the
+output directory. Validation covers: JSON Schema for every file, a reason on
+every gap, the history consistency gate (each series ends at the card's
+figure), stale series and jump checks. If any step fails, the exit code is 1,
+the previous output is left unchanged and `samples.failure.json` lists the
+errors.
+
+- **Stale series** (Rauta's decision, team-ops #144, 16 Dec 2026). A stock that
+  ticks and whose last official anchor is 18 months or more old **fails the
+  run**, unless the series is on the `known_stale` list in
+  `config/pipeline.json`. Each entry needs `country` (slug), `series`,
+  `reason`, `next_release` and `review_by` (`YYYY-MM-DD`); a missing or empty
+  field, or a bad date, is a config error and fails the run. An entry whose
+  `review_by` date has passed no longer exempts the series, so the run fails
+  again. Every run prints the known-stale list as a warning and writes it to
+  `output/pipeline_report.json` (`known_stale_list`, `known_stale_warnings`).
+  Static figures (Kenya private debt, Norway public debt) do not extrapolate
+  and are not checked. Japan public debt is on the list now: its last actual
+  year in the IMF WEO is 2024. The next WEO database release is expected in
+  April 2027 (the IMF says the WEO is published twice a year, in April and
+  October); the exact day is not verified from an official IMF source.
+  `review_by` is 2027-05-31.
+- **Jump checks, stock series** (Rauta's decision, team-ops #144, 16 Dec 2026).
+  On by default, with a tolerance of 25%. For every history series other than
+  the flows below, the check compares the last official anchor with the
+  official anchor before it (the previous non-null value). `--max-jump` (CLI)
+  replaces the 25% for these stock series. `--max-jump` must be a finite
+  number greater than 0; otherwise the run is refused.
+- **Jump checks, flow series** (deficit.total and net_interest.total). A flow
+  fails when `|new - old|` between its last two official anchors is greater
+  than `flow_max_jump_share_of_stock` times the same country's public debt
+  stock (`public_debt.total`). The default is 0.05 and is set in
+  `config/pipeline.json`, with the reason beside it: the check catches unit
+  and scale slips and large sign flips. Small-flow sign flips are not caught
+  by design. The limit must be a finite number greater than 0. The largest real move as of
+  16 Dec 2026 was the DK deficit at 3.81% of its debt stock. No exceptions
+  are allowed. The debt stock is taken at the **latest** anchor
+  year of the flow (2025 for most countries, 2024 for Japan). If that debt
+  stock is missing or 0, the run fails; it never passes silently.
+  `--max-jump` does **not** change the flow rule, because it is a relative
+  tolerance and the flow limit is a share of the debt stock. Change the flow
+  limit in the config instead.
+- **No per-series exceptions.** Rauta allows none (16 Dec 2026). There is no
+  override mechanism, and a config that contains a `jump_overrides` key is
+  rejected.
+- **Zero and negative anchors** (stock rule). The relative change is
+  `|new - old| / |old|`, so the sign of the anchors does not matter. If the
+  previous anchor is 0, the relative change is undefined: 0 to 0 passes, and
+  any other new value fails.
+- **Recorded data on 16 Dec 2026 under the flow rule (5%).** All 22 flows pass.
+
+  | series | flow, previous to last | Δflow | public debt stock (latest year) | share | result |
+  |---|---|---|---|---|---|
+  | fi/net_interest.total | 0.182 to 0.894 bn EUR (2024 to 2025) | 0.712 bn | 249.147 bn EUR (2025) | 0.29% | pass |
+  | se/net_interest.total | 8.139 to 4.077 bn SEK (2024 to 2025) | 4.062 bn | 2,295.38 bn SEK (2025) | 0.18% | pass |
+  | no/net_interest.total | -175.331 to -272.292 bn NOK (2024 to 2025) | 96.962 bn | 2,976.12 bn NOK (2025) | 3.26% | pass |
+  | dk/deficit.total | -123.505 to -90.924 bn DKK (2024 to 2025) | 32.581 bn | 855.20 bn DKK (2025) | 3.81% | pass |
+  | uk/net_interest.total | 58.754 to 79.288 bn GBP (2024 to 2025) | 20.534 bn | 3,107.18 bn GBP (2025) | 0.66% | pass |
+  | jp/deficit.total | 14,699.1 to 10,551.7 bn JPY (2023 to 2024) | 4,147.4 bn | 1,360,333 bn JPY (2024) | 0.30% | pass |
+  | jp/net_interest.total | 1,382.0 to 735.5 bn JPY (2023 to 2024) | 646.5 bn | 1,360,333 bn JPY (2024) | 0.05% | pass |
+  | no/deficit.total (not one of the 7) | -693.821 to -584.760 bn NOK (2024 to 2025) | 109.061 bn | 2,976.12 bn NOK (2025) | 3.66% | pass |
+
+### Checks added after Rauta's line review (comment 7780504185)
+
+- **Non-finite numbers.** Every staged JSON file is scanned for NaN, Infinity
+  and -Infinity, and the writers use `allow_nan=False`, so such a value fails
+  the run instead of being published.
+- **Negative stocks.** Public debt, private debt, population and the debt
+  percentages must be 0 or more in the country, history and compare files.
+  Rates of change are not stocks and may be negative, as may deficit and net
+  interest.
+- **Compare consistency gate.** Mirrors `Compare.validate` in
+  `debt-clock/compare.js`: every card's country is listed, every series is
+  present and ends on a value, sources are dated https URLs, and the public
+  % of GDP line passes through each card's official figure (tolerance 0.0006).
+- **KES probe.** Only HTTP 404 is accepted as the finding that the ECB
+  publishes no KES rate. Any other status, including 5xx, fails the run.
+- **Failure report.** When the history or compare build fails, its error
+  messages are kept in `<out>.failure.json`.
+- **Truncated BIS body.** A BIS CSV row that is cut short raises
+  `TruncatedSourceError` with the row number, instead of a `TypeError`.
+- **Previous output and the jump check.** The jump check compares consecutive
+  official anchors inside each history file, so it does not depend on a
+  previous output and a first run is checked like any other. A missing history
+  file fails schema validation.
+- **Site data folder.** `--out` inside `debt-clock/data` is refused (exit 2)
+  unless `--publish-to-site` is given.
+- **Publish.** If the final swap fails, `<out>.previous` is moved back. If
+  that restore also fails, the backup is left in place and the error names it.
+
+### Recorded sample responses
+
+`tests/fixtures/recorded/` holds the live official responses recorded on
+16 Dec 2026 by `--record`. `manifest.json` lists each request (method, URL,
+status, ETag and Last-Modified) and `bodies/` holds the response bytes, gzip
+compressed. Request headers are never recorded, so no token can end up in a
+fixture. The two UN WPP bulk files are large, so only the rows the pipeline
+reads are kept (the 11 countries, Medium variant), copied unchanged; the
+manifest marks them as filtered. `tests/test_pipeline.py` replays these
+recordings with no network; a request that was not recorded raises.
+
 ## Licence
 
 MIT, see `LICENSE`.

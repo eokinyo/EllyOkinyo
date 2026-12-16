@@ -1,0 +1,243 @@
+{
+ "note": "Recorded live official responses. Request headers are not recorded.",
+ "entries": [
+  {
+   "method": "GET",
+   "url": "https://api.imf.org/external/sdmx/2.1/data/IMF.RES,WEO/FIN+SWE+NOR+DNK+DEU+FRA+ITA+GBR+USA+JPN+KEN.GGXWDG+GGXWDG_NGDP+GGXCNL+GGXONLB+NGDP+LP.A?startPeriod=2015&endPeriod=2031",
+   "status": 200,
+   "content_type": "application/vnd.sdmx.data+csv;version=1.0.0",
+   "etag": null,
+   "last_modified": null,
+   "body": "bodies/7f4abae378044bdd1266.gz"
+  },
+  {
+   "method": "GET",
+   "url": "https://www.imf.org/external/datamapper/api/v1/GGXWDG_NGDP",
+   "status": 200,
+   "content_type": "application/json",
+   "etag": null,
+   "last_modified": null,
+   "body": "bodies/9df7785b870cdd31f726.gz"
+  },
+  {
+   "method": "GET",
+   "url": "https://www.imf.org/external/datamapper/api/v1/LP",
+   "status": 200,
+   "content_type": "application/json",
+   "etag": null,
+   "last_modified": null,
+   "body": "bodies/5467c2e0f405870d55b2.gz"
+  },
+  {
+   "method": "GET",
+   "url": "https://www.imf.org/external/datamapper/api/v1/indicators",
+   "status": 200,
+   "content_type": "application/json",
+   "etag": null,
+   "last_modified": null,
+   "body": "bodies/38582f75bbe2dc026e93.gz"
+  },
+  {
+   "method": "GET",
+   "url": "https://stats.bis.org/api/v2/data/dataflow/BIS/WS_TC/2.0/Q.FI+SE+NO+DK+DE+FR+IT+GB+US+JP+KE.P+H+N.A.M.XDC+770.A?lastNObservations=5&format=csv",
+   "status": 200,
+   "content_type": null,
+   "etag": null,
+   "last_modified": null,
+   "body": "bodies/82a9bc79f95bf7f2c172.gz"
+  },
+  {
+   "method": "GET",
+   "url": "https://api.worldbank.org/v2/country/FIN;SWE;NOR;DNK;DEU;FRA;ITA;GBR;USA;JPN;KEN/indicator/SP.POP.DPND.OL?format=json&per_page=500&mrnev=1",
+   "status": 200,
+   "content_type": "application/json;charset=utf-8",
+   "etag": null,
+   "last_modified": "Wed, 16 Dec 2026 17:35:05 GMT",
+   "body": "bodies/e9223603c0dff7312efa.gz"
+  },
+  {
+   "method": "GET",
+   "url": "https://sdmx.oecd.org/public/rest/data/OECD.SDD.NAD,DSD_NAPENS@DF_TABLE29,1.0/A.FIN+SWE+NOR+DNK+DEU+FRA+ITA+GBR+USA+JPN+KEN.S14.D61._Z._T.XDC.V.N.T2900?format=csv",
+   "status": 200,
+   "content_type": "application/vnd.sdmx.data+csv; charset=utf-8",
+   "etag": null,
+   "last_modified": "2023-12-05",
+   "body": "bodies/ddba5d673c7b06edc92b.gz"
+  },
+  {
+   "method": "GET",
+   "url": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/spr_rec_sumt?format=JSON&lang=en&geo=FI&geo=SE&geo=NO&geo=DK&geo=DE&geo=FR&geo=IT&geo=UK&geo=US&geo=JP&geo=KE&sptype=SCO&unit=MIO_EUR&lastTimePeriod=3",
+   "status": 200,
+   "content_type": "application/json",
+   "etag": null,
+   "last_modified": null,
+   "body": "bodies/b29b8fd0e0b29d4198f4.gz"
+  },
+  {
+   "method": "GET",
+   "url": "https://data-api.ecb.europa.eu/service/data/EXR/D.USD+JPY+GBP+SEK+NOK+DKK.EUR.SP00.A?lastNObservations=1&format=csvdata",
+   "status": 200,
+   "content_type": "text/csv",
+   "etag": null,
+   "last_modified": "Wed, 16 Dec 2026 14:56:57 GMT",
+   "body": "bodies/fca8375f5abb7079e377.gz"
+  },
+  {
+   "method": "GET",
+   "url": "https://data-api.ecb.europa.eu/service/data/EXR/D.KES.EUR.SP00.A?lastNObservations=1&format=csvdata",
+   "status": 404,
+   "content_type": "application/problem+json",
+   "etag": null,
+   "last_modified": "Wed, 16 Dec 2026 17:39:24 GMT",
+   "body": "bodies/c29062f98e72e8b4db55.gz"
+  },
+  {
+   "method": "GET",
+   "url": "https://api.imf.org/external/sdmx/2.1/data/IMF.FAD,GDD/FIN+SWE+NOR+DNK+DEU+FRA+ITA+GBR+USA+JPN+KEN.F3T4_PS_POGDP_PT+B1GQ_V_XDC.A?startPeriod=2015",
+   "status": 200,
+   "content_type": "application/vnd.sdmx.data+csv;version=1.0.0",
+   "etag": null,
+   "last_modified": null,
+   "body": "bodies/a604b3f3f56e2f119b22.gz"
+  },
+  {
+   "method": "GET",
+   "url": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/gov_10a_exp?format=JSON&lang=en&geo=FI&geo=SE&geo=NO&geo=DK&geo=DE&geo=FR&geo=IT&geo=UK&geo=US&geo=JP&geo=KE&sector=S13&cofog99=GF1002&na_item=TE&unit=PC_GDP&lastTimePeriod=3",
+   "status": 200,
+   "content_type": "application/json",
+   "etag": null,
+   "last_modified": null,
+   "body": "bodies/3edef6827a645b3a5f59.gz"
+  },
+  {
+   "method": "GET",
+   "url": "https://sdmx.oecd.org/public/rest/data/OECD.ELS.SPD,DSD_SOCX_AGG@DF_SOCX_AGG,1.0/FIN+SWE+NOR+DNK+DEU+FRA+ITA+GBR+USA+JPN+KEN.A.SOCX.PT_B1GQ.ES10._T.TP11._Z?format=csv&lastNObservations=3",
+   "status": 200,
+   "content_type": "application/vnd.sdmx.data+csv; charset=utf-8",
+   "etag": null,
+   "last_modified": "2026-05-04",
+   "body": "bodies/0641ef1f622cdd5bfc6b.gz"
+  },
+  {
+   "method": "POST",
+   "url": "https://tilastot.etk.fi/api/v1/en/ETK/180tyoelakkeiden_rahoitus/40aikasarjat/aikas02_maksutulo.px",
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "etag": null,
+   "last_modified": null,
+   "request_body": "{\"query\": [{\"code\": \"Vuosi\", \"selection\": {\"filter\": \"top\", \"values\": [\"3\"]}}, {\"code\": \"Maksutulo\", \"selection\": {\"filter\": \"item\", \"values\": [\"508\"]}}, {\"code\": \"El\\u00e4kelaki (Vastuulaitos)\", \"selection\": {\"filter\": \"item\", \"values\": [\"825\"]}}], \"response\": {\"format\": \"json-stat2\"}}",
+   "body": "bodies/5af815df7b8ee15980f2.gz"
+  },
+  {
+   "method": "GET",
+   "url": "https://tilastot.etk.fi/api/v1/en/ETK/180tyoelakkeiden_rahoitus/40aikasarjat",
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "etag": null,
+   "last_modified": null,
+   "body": "bodies/652b8dae16a92c626fff.gz"
+  },
+  {
+   "method": "GET",
+   "url": "https://www.ssa.gov/oact/STATS/table4a3.html",
+   "status": 403,
+   "content_type": "text/html",
+   "etag": null,
+   "last_modified": null,
+   "body": "bodies/3e7c6f84e0a8d7ccd8f9.gz"
+  },
+  {
+   "method": "GET",
+   "url": "https://api.imf.org/external/sdmx/2.1/data/IMF.RES,WEO/FIN+SWE+NOR+DNK+DEU+FRA+ITA+GBR+USA+JPN+KEN.GGXWDG+GGXWDG_NGDP+GGXCNL+GGXONLB.A?startPeriod=1980&endPeriod=2026",
+   "status": 200,
+   "content_type": "application/vnd.sdmx.data+csv;version=1.0.0",
+   "etag": null,
+   "last_modified": null,
+   "body": "bodies/e8e0859fb01e28e39a35.gz"
+  },
+  {
+   "method": "GET",
+   "url": "https://stats.bis.org/api/v2/data/dataflow/BIS/WS_TC/2.0/Q.FI+SE+NO+DK+DE+FR+IT+GB+US+JP.P.A.M.XDC.A?format=csv",
+   "status": 200,
+   "content_type": null,
+   "etag": null,
+   "last_modified": null,
+   "body": "bodies/1a99a52eb1bb1d35aa15.gz"
+  },
+  {
+   "method": "GET",
+   "url": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/gov_10a_exp?format=JSON&lang=en&geo=FI&geo=SE&geo=NO&geo=DK&geo=DE&geo=FR&geo=IT&sector=S13&cofog99=GF1002&na_item=TE&unit=PC_GDP",
+   "status": 200,
+   "content_type": "application/json",
+   "etag": null,
+   "last_modified": null,
+   "body": "bodies/5d4311992185213f9315.gz"
+  },
+  {
+   "method": "GET",
+   "url": "https://sdmx.oecd.org/public/rest/data/OECD.ELS.SPD,DSD_SOCX_AGG@DF_SOCX_AGG,1.0/GBR+USA+JPN.A.SOCX.PT_B1GQ.ES10._T.TP11._Z?format=csv",
+   "status": 200,
+   "content_type": "application/vnd.sdmx.data+csv; charset=utf-8",
+   "etag": null,
+   "last_modified": "2026-05-04",
+   "body": "bodies/23892aa64d2fff02cd62.gz"
+  },
+  {
+   "method": "POST",
+   "url": "https://tilastot.etk.fi/api/v1/en/ETK/180tyoelakkeiden_rahoitus/40aikasarjat/aikas02_maksutulo.px",
+   "status": 200,
+   "content_type": "application/json; charset=utf-8",
+   "etag": null,
+   "last_modified": null,
+   "request_body": "{\"query\": [{\"code\": \"Vuosi\", \"selection\": {\"filter\": \"all\", \"values\": [\"*\"]}}, {\"code\": \"Maksutulo\", \"selection\": {\"filter\": \"item\", \"values\": [\"508\"]}}, {\"code\": \"El\\u00e4kelaki (Vastuulaitos)\", \"selection\": {\"filter\": \"item\", \"values\": [\"825\"]}}], \"response\": {\"format\": \"json-stat2\"}}",
+   "body": "bodies/10553bdd849d4bb43ec8.gz"
+  },
+  {
+   "method": "GET",
+   "url": "https://api.imf.org/external/sdmx/2.1/data/IMF.RES,WEO/FIN+SWE+NOR+DNK+DEU+FRA+ITA+GBR+USA+JPN+KEN.GGXWDG+GGXWDG_NGDP+NGDP+NGDPD.A?startPeriod=1980&endPeriod=2026",
+   "status": 200,
+   "content_type": "application/vnd.sdmx.data+csv;version=1.0.0",
+   "etag": null,
+   "last_modified": null,
+   "body": "bodies/913a7a8dcb94c3bc9069.gz"
+  },
+  {
+   "method": "GET",
+   "url": "https://stats.bis.org/api/v2/data/dataflow/BIS/WS_TC/2.0/Q.FI+SE+NO+DK+DE+FR+IT+GB+US+JP.P.A.M.XDC+770.A?format=csv",
+   "status": 200,
+   "content_type": null,
+   "etag": null,
+   "last_modified": null,
+   "body": "bodies/b565a7ee58aab9fa8828.gz"
+  },
+  {
+   "method": "GET",
+   "url": "https://api.imf.org/external/sdmx/2.1/data/IMF.FAD,GDD/KEN.F3T4_PS_POGDP_PT+B1GQ_V_XDC.A",
+   "status": 200,
+   "content_type": "application/vnd.sdmx.data+csv;version=1.0.0",
+   "etag": null,
+   "last_modified": null,
+   "body": "bodies/0fa4358fa904267f1689.gz"
+  },
+  {
+   "method": "GET",
+   "url": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_Demographic_Indicators_Medium.csv.gz",
+   "status": 200,
+   "content_type": null,
+   "etag": "\"0x8DD1BA9EBFD1565\"",
+   "last_modified": "Fri, 13 Dec 2024 19:11:17 GMT",
+   "filtered": "rows kept: ISO3_code in the 11 countries and Variant Medium; rows copied unchanged",
+   "body": "bodies/1bb8e0a1d9fa9658cc67.gz"
+  },
+  {
+   "method": "GET",
+   "url": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+   "status": 200,
+   "content_type": null,
+   "etag": "\"0x8DD1BA9FF59EA82\"",
+   "last_modified": "Fri, 13 Dec 2024 19:11:50 GMT",
+   "filtered": "rows kept: ISO3_code in the 11 countries and Variant Medium; rows copied unchanged",
+   "body": "bodies/8b7e869a60ebde172e9c.gz"
+  }
+ ]
+}

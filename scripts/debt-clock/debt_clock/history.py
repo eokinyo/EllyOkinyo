@@ -65,7 +65,7 @@ def fetch_bis():
     codes = "+".join(c[1] for c in COUNTRIES if c[0] != "KEN")
     url = f"{S.BIS_BASE}Q.{codes}.P.A.M.XDC.A?format=csv"
     out = {}
-    for row in csv.DictReader(io.StringIO(fetch_text(url))):
+    for row in S.bis_rows(fetch_text(url), url):
         v = S._num(row["OBS_VALUE"])
         rec = out.setdefault(row["BORROWERS_CTY"], {"unit_mult": int(row["UNIT_MULT"] or 0), "values": {}})
         if v is not None:
@@ -338,7 +338,7 @@ def main(argv=None):
     OUT.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(dir=OUT.parent))
     for slug, h in files.items():
-        (tmp / f"{slug}.json").write_text(json.dumps(h, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+        (tmp / f"{slug}.json").write_text(json.dumps(h, separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8", newline="\n")
     for slug in files:
         os.replace(tmp / f"{slug}.json", OUT / f"{slug}.json")
     tmp.rmdir()
