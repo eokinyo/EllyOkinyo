@@ -40,11 +40,6 @@
         "source": "/index.html",
         "destination": "/",
         "type": 301
-      },
-      {
-        "source": "/2025/08/02/a-church-that-doesnt-correct-my-sins-no-thanks{,/}",
-        "destination": "/",
-        "type": 301
       }
     ]
   }
