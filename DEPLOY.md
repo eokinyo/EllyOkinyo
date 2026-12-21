@@ -92,7 +92,6 @@ Check https://ellyokinyo.com/ on a computer and on a phone.
 - https://ellyokinyo.com/.git/config returns 404 with the "Page not found" page, not the git config.
 - Any unknown path, for example https://ellyokinyo.com/nonexistent-xyz, returns 404 with `404.html` (`noindex`, link to the home page). The catch-all rewrite to `/index.html` was removed (team-ops #137).
 - https://ellyokinyo.com/index.html returns 301 to `/`.
-- https://ellyokinyo.com/2025/08/02/a-church-that-doesnt-correct-my-sins-no-thanks/ (with or without the trailing slash) returns 301 to `/`.
 
 ```bash
 curl -sL https://ellyokinyo.com/ | grep -E "isn't the owner|Today's Tasks|Signed in, but|Lm1lDi6wjRfPVbd6SfxfFZfa6RC3|#admin|wantsAdmin" && echo LEAK || echo clean
