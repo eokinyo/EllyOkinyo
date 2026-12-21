@@ -1,0 +1,47 @@
+name: Deploy to Firebase
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-ellyokinyo
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: if [ -f package-lock.json ]; then npm ci; fi
+      - name: Check service account secret
+        id: guard
+        env:
+          SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_ELLYOKINYO }}
+        run: |
+          if [ -n "$SA_JSON" ]; then
+            echo "can_deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::FIREBASE_SERVICE_ACCOUNT_ELLYOKINYO is not configured; cannot deploy."
+            exit 1
+          fi
+      - name: Write service account file
+        if: steps.guard.outputs.can_deploy == 'true'
+        env:
+          SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_ELLYOKINYO }}
+        run: |
+          umask 077
+          printf '%s' "$SA_JSON" > "$RUNNER_TEMP/firebase-sa.json"
+          chmod 600 "$RUNNER_TEMP/firebase-sa.json"
+      - name: Deploy
+        if: steps.guard.outputs.can_deploy == 'true'
+        run: GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-sa.json" npx --yes firebase-tools@15 deploy --project personal-hub-eokinyo --only hosting --non-interactive
+      - name: Remove service account file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/firebase-sa.json"
