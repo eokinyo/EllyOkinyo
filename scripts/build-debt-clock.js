@@ -64,7 +64,7 @@ function load(dir) {
   countries.forEach(function (c) { cards[c.entry.slug] = c.data; });
   const cerrs = Compare.validate(JSON.parse(compareRaw), cards);
   if (cerrs.length) throw new Error("compare.json: " + cerrs.join("; "));
-  return { indexRaw: fs.readFileSync(path.join(dir, "index.json"), "utf8"), countries: countries, compareRaw: compareRaw };
+  return { indexRaw: fs.readFileSync(path.join(dir, "index.json"), "utf8"), indexGeneratedAt: idx.generated_at, countries: countries, compareRaw: compareRaw };
 }
 
 function sources(countries) {
@@ -150,8 +150,13 @@ function page(o) {
     '<meta property="og:description" content="' + esc(o.desc) + '">',
     '<meta property="og:type" content="website">',
     '<meta property="og:url" content="' + SITE + o.url + '">',
-    '<meta property="og:image" content="' + SITE + '/og-image.jpg">',
+    '<meta property="og:image" content="' + SITE + '/og/debt-clock.png">',
+    '<meta property="og:image:type" content="image/png">',
+    '<meta property="og:image:width" content="1200">',
+    '<meta property="og:image:height" content="630">',
+    '<meta property="og:image:alt" content="' + esc(o.title) + ' — Elly Okinyo">',
     '<meta name="twitter:card" content="summary_large_image">',
+    '<meta name="twitter:image" content="' + SITE + '/og/debt-clock.png">',
     '<link rel="icon" href="/elly.jpg" type="image/jpeg">',
     '<link rel="preconnect" href="https://fonts.googleapis.com">',
     '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>',
@@ -178,23 +183,88 @@ function page(o) {
   ].join("\n");
 }
 
+
+function formatAsOf(iso) {
+  return Core.day(iso);
+}
+
+function primarySourcesInline(list) {
+  const names = [];
+  const seen = {};
+  list.forEach(function (a) {
+    const t = String(a.text || "").replace(/^Source:\s*/i, "").replace(/\.$/, "").trim();
+    const short = t.split(/[,;\(]/)[0].trim();
+    if (!short || seen[short]) return;
+    seen[short] = 1;
+    names.push({ label: short, url: /^https:\/\//.test(a.url || "") ? a.url : "" });
+  });
+  return names.slice(0, 6).map(function (s) {
+    return s.url ? '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.label) + "</a>" : esc(s.label);
+  }).join(" · ");
+}
+
+function freshnessBar(asOf, srcList) {
+  const srcs = primarySourcesInline(srcList);
+  return '<div class="freshness-bar" role="region" aria-label="Data freshness and primary sources">' +
+    '<span class="freshness-stamp">Data as of ' + esc(asOf) + "</span>" +
+    (srcs ? '<span class="freshness-sources">Primary sources: ' + srcs + ' · <a href="#sources">Full list</a></span>' : "") +
+    "</div>";
+}
+
+function shareCiteBar(mode, countries, current, asOf) {
+  const curObj = countries.filter(function (c) { return c.entry.slug === current; })[0] || countries[0];
+  const curSlug = curObj ? curObj.entry.slug : "fi";
+  const curName = curObj ? curObj.data.country.name : "Finland";
+  const defaultCite = 'Okinyo, Elly. "' + curName + ' Sovereign Debt Clock." ellyokinyo.com. Data as of ' + asOf + ". " + SITE + "/debt-clock/?country=" + curSlug;
+  const selectHtml = mode === "hub"
+    ? '<label class="sr-only" for="snap-country">Choose country snapshot</label><select id="snap-country" class="share-cite-select">' +
+      countries.map(function (c) {
+        return '<option value="' + c.entry.slug + '" data-iso3="' + esc(c.entry.iso3) + '"' + (c.entry.slug === curSlug ? " selected" : "") + ">" + esc(c.data.country.name) + "</option>";
+      }).join("") + "</select>"
+    : "";
+  return '<section class="share-cite" id="share-cite-bar" data-mode="' + esc(mode) + '" data-country="' + esc(curSlug) + '" data-country-name="' + esc(curName) + '" data-asof="' + esc(asOf) + '" aria-labelledby="h-share-cite">' +
+    '<div class="share-cite-head">' +
+    '<h2 class="share-cite-title" id="h-share-cite">Share or cite snapshot</h2>' +
+    '<div class="share-cite-actions">' + selectHtml +
+    '<button type="button" class="btn" id="btn-copy-link">Copy share link</button>' +
+    '<button type="button" class="btn" id="btn-copy-cite">Copy citation</button>' +
+    "</div></div>" +
+    '<p class="share-cite-preview" id="cite-preview">' + esc(defaultCite) + "</p>" +
+    '<p class="share-cite-status" id="share-cite-status" role="status" aria-live="polite"></p>' +
+    "</section>";
+}
+
+const RELATED_ANALYSIS =
+  '<section class="prose" id="related-analysis" aria-labelledby="h-related">\n' +
+  '<h2 id="h-related">Related analysis</h2>\n' +
+  '<ul class="related-list">' +
+  '<li class="related-item"><a href="/writing/global-public-debt-2026.html">Global public debt heads past 100% of GDP, and the interest bill now drives it</a><p class="related-meta">Economics · 23 Oct 2026</p></li>' +
+  '<li class="related-item"><a href="/writing/ai-long-bonds-2026.html">AI firms are now borrowing at the long end of the bond market</a><p class="related-meta">Economics · 18 Nov 2026</p></li>' +
+  '<li class="related-item"><a href="/writing/finland-inflation-cushion-2026.html">Finland’s inflation cushion: 2.7% against the euro area’s 3.8%</a><p class="related-meta">Economics · 29 Oct 2026</p></li>' +
+  '<li class="related-item"><a href="/writing/household-incomes-2026.html">Household incomes fell as the economy kept growing</a><p class="related-meta">Economics · 30 Nov 2026</p></li>' +
+  "</ul>\n</section>";
+
 const COMPARE_LINK = '<p class="cmp-link"><a href="/debt-clock/compare/">Compare countries: public and private debt over time →</a></p>';
 const LEDE = "Public and private debt, country by country. The clocks move between published figures, so every number is an estimate and says where it comes from.";
 
-function hub(countries, src) {
+function hub(countries, src, indexGeneratedAt) {
+  const asOf = formatAsOf(indexGeneratedAt);
   return page({
     title: "Debt clock", url: "/debt-clock/",
     desc: "Public and private debt for " + countries.length + " countries, moving between official figures. Every number is an estimate with its date and source.",
     footLink: ["#top", "← Back to top"],
     body: '<main class="wrap" id="top">\n<p class="kicker">Debt clock</p>\n<h1>Debt clock</h1>\n<p class="lede">' + LEDE + "</p>\n" +
+      freshnessBar(asOf, src) + "\n" +
       '<div class="controls">' + combobox(countries, "") + "</div>\n" +
-      '<h2 class="h-sub">All countries</h2>\n' + links(countries, "", false) + "\n" + COMPARE_LINK + "\n" + METHOD_HUB + "\n" + sourcesSection(src) + "\n</main>",
-    scripts: '<script src="/debt-clock/combobox.js" defer></script>'
+      '<section class="hub-snapshot" id="hub-snapshot" aria-live="polite" hidden></section>\n' +
+      shareCiteBar("hub", countries, "fi", asOf) + "\n" +
+      '<h2 class="h-sub">All countries</h2>\n' + links(countries, "", false) + "\n" + COMPARE_LINK + "\n" + RELATED_ANALYSIS + "\n" + METHOD_HUB + "\n" + sourcesSection(src) + "\n</main>",
+    scripts: '<script src="/debt-clock/combobox.js" defer></script>\n<script src="/debt-clock/clock-core.js" defer></script>\n<script src="/debt-clock/snapshot-share.js" defer></script>'
   });
 }
 
 function countryPage(c, countries) {
-  const n = c.data.country.name, s = c.entry.slug;
+  const n = c.data.country.name, s = c.entry.slug, cSrc = sources([c]), asOf = formatAsOf(c.data.generated_at);
   return page({
     title: n + " debt clock", url: "/debt-clock/" + s + "/",
     desc: "Public and private debt for " + n + ", moving between official figures, with the deficit, interest and pension indicators. Every number is an estimate with its date and source.",
@@ -202,6 +272,7 @@ function countryPage(c, countries) {
     body: '<main class="wrap" id="top" data-country="' + s + '">\n' +
       '<p class="kicker"><a href="/debt-clock/">Debt clock</a> · ' + esc(n) + "</p>\n<h1>" + esc(n) + " debt clock</h1>\n" +
       '<p class="lede">' + LEDE + "</p>\n" +
+      freshnessBar(asOf, cSrc) + "\n" +
       '<div class="controls">\n' + combobox(countries, s) + "\n" + links(countries, s, true) + "\n" +
       '<div id="controls" hidden><div class="ctl-row"><div><span class="ctl-label" id="lbl-cur">Currency</span>' +
       '<ul class="pills" id="cur-pills" role="group" aria-labelledby="lbl-cur"></ul></div>' +
@@ -212,10 +283,10 @@ function countryPage(c, countries) {
       '<noscript><p class="thin-note">The clocks need JavaScript: they are computed in your browser from the data file <a href="/debt-clock/data/' + s + '.json">/debt-clock/data/' + s + ".json</a>.</p></noscript>\n" +
       '<section aria-labelledby="h-clocks"><h2 class="sr-only" id="h-clocks">Debt clocks</h2><div class="grid2 clocks" id="clocks"></div></section>\n' +
       '<h2 class="h-sub" id="h-ind">Indicators</h2>\n<div class="grid2" id="indicators"></div>\n' +
-      '<p class="data-note" id="generated"></p>\n' + COMPARE_LINK + "\n" + METHOD.replace(/SLUG/g, s) + "\n" +
+      '<p class="data-note" id="generated"></p>\n' + shareCiteBar("country", countries, s, asOf) + "\n" + COMPARE_LINK + "\n" + RELATED_ANALYSIS + "\n" + METHOD.replace(/SLUG/g, s) + "\n" +
       '<details class="hist" id="history-tables"><summary>History data (tables)</summary><div id="history-body"><p>One table per chart, built from the history data file <a href="/debt-clock/data/history/' + s + '.json">/debt-clock/data/history/' + s + ".json</a>.</p></div></details>\n" +
-      sourcesSection(sources([c])) + "\n</main>",
-    scripts: '<script src="/debt-clock/combobox.js" defer></script>\n<script src="/debt-clock/clock-core.js" defer></script>\n<script src="/debt-clock/spark.js" defer></script>\n<script src="/debt-clock/clock.js" defer></script>'
+      sourcesSection(cSrc) + "\n</main>",
+    scripts: '<script src="/debt-clock/combobox.js" defer></script>\n<script src="/debt-clock/clock-core.js" defer></script>\n<script src="/debt-clock/spark.js" defer></script>\n<script src="/debt-clock/clock.js" defer></script>\n<script src="/debt-clock/snapshot-share.js" defer></script>'
   });
 }
 
@@ -264,7 +335,7 @@ function plan(o) {
   const files = {};
   files["debt-clock/data/index.json"] = d.indexRaw;
   d.countries.forEach(function (c) { files["debt-clock/data/" + c.entry.file] = c.raw; files["debt-clock/data/history/" + c.entry.file] = c.histRaw; });
-  files["debt-clock/index.html"] = hub(d.countries, sources(d.countries));
+  files["debt-clock/index.html"] = hub(d.countries, sources(d.countries), d.indexGeneratedAt);
   d.countries.forEach(function (c) { files["debt-clock/" + c.entry.slug + "/index.html"] = countryPage(c, d.countries); });
   files["debt-clock/data/compare.json"] = d.compareRaw;
   files["debt-clock/compare/index.html"] = comparePage(d.countries);

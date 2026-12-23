@@ -92,12 +92,17 @@ check("workers per pensioner = 100 / old-age dependency ratio", C.render(fi).ind
 
 /* 6. guard rails */
 const pages = ["debt-clock/index.html"].concat(slugs.map(function (s) { return "debt-clock/" + s + "/index.html"; }));
+function hasNum(text, tok) {
+  const esc = String(tok).replace(/[.*+?^$()|[\]\\]/g, "\\$&");
+  return new RegExp("(?<!\\d)" + esc + "(?!\\d)").test(text);
+}
 const noFig = pages.every(function (p) {
-  const h = fs.readFileSync(path.join(root, p), "utf8");
+  const full = fs.readFileSync(path.join(root, p), "utf8");
+  const h = full.slice(full.indexOf("<body"));
   return slugs.every(function (s) {
     const d = load(s);
     return [d.variables.public_debt.data.total.t0.value, d.variables.public_debt_pct_gdp.data.series.t0.value].every(function (v) {
-      return h.indexOf(String(v)) === -1 && h.indexOf(C.fmt(v, 0)) === -1 && h.indexOf(C.fmt(v, 1)) === -1;
+      return !hasNum(h, String(v)) && !hasNum(h, C.fmt(v, 0)) && !hasNum(h, C.fmt(v, 1));
     });
   });
 });

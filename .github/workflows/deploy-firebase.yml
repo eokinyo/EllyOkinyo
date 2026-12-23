@@ -1,17 +1,35 @@
-name: Deploy to Firebase
+name: Verify and Deploy ellyokinyo.com
 
 on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: deploy-ellyokinyo
+  group: deploy-ellyokinyo-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: if [ -f package-lock.json ]; then npm ci; fi
+      - name: Run site tests, link, speed, OG & hygiene checks
+        run: npm test
+
   deploy:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -45,7 +63,7 @@ jobs:
           umask 077
           printf '%s' "$SA_JSON" > "$RUNNER_TEMP/firebase-sa.json"
           chmod 600 "$RUNNER_TEMP/firebase-sa.json"
-      - name: Deploy
+      - name: Deploy ellyokinyo.com Hosting only
         if: steps.guard.outputs.can_deploy == 'true'
         env:
           PUBLISH_OWNER_UI_SKIP: "1"

@@ -67,7 +67,7 @@
         --red:#cc241d; --red-bright:#fb4934; --line:rgba(204,36,29,.55);
     }
     *{box-sizing:border-box}
-    body{margin:0;background:var(--bg);color:var(--text);font-family:'Inconsolata',ui-monospace,monospace;font-size:15px;line-height:1.6}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:'Inconsolata',ui-monospace,monospace;font-size:15px;line-height:1.6;hyphens:none;-webkit-hyphens:none}
     a{color:var(--olive);text-decoration:none} a:hover{color:var(--yellow)}
     .cream{color:var(--cream)} .g{color:var(--olive)} .o{color:var(--orange)}
 
@@ -125,14 +125,30 @@
     .badge-status{color:var(--olive);border:1px solid rgba(184,187,38,.4);background:rgba(184,187,38,.12);font-size:12px;padding:3px 11px;border-radius:999px}
     .icon-btn{background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;flex:0 0 auto}
     .icon-btn:hover{color:var(--red-bright)} .empty{color:var(--muted);text-align:center;padding:34px 0}
-    .home-hero{text-align:center;max-width:640px;margin:20px auto;padding:10px 0}
-    .home-avatar{width:132px;height:132px;margin:0 auto 20px}
+    .home-hero{text-align:center;max-width:640px;margin:6px auto 16px;padding:4px 0}
+    .home-avatar{width:96px;height:96px;margin:0 auto 12px}
     .home-name{font-size:40px;font-weight:800;color:var(--cream);margin:0;letter-spacing:.01em}
     .home-role{color:var(--orange);font-size:16px;margin-top:6px}
     .home-role span{color:var(--text)}
-    .home-intro{margin:22px auto 0;line-height:1.75;max-width:640px}
+    .home-intro{margin:14px auto 0;line-height:1.65;max-width:640px}
     #cv-summary-view{white-space:pre-wrap}
-    .home-blocks{margin-top:36px;text-align:left}
+    .home-blocks{margin-top:26px;text-align:left}
+    .hub-section{margin:0 0 22px}
+    .hub-heading{margin:0 0 12px;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--orange)}
+    .hub-grid{display:grid;grid-template-columns:1fr;gap:14px}
+    @media(min-width:680px){.hub-grid{grid-template-columns:1fr 1fr}}
+    .hub-card{border:1px solid var(--line);border-radius:16px;padding:16px 18px;background:rgba(40,40,40,.45);display:flex;flex-direction:column;justify-content:space-between;gap:10px}
+    .hub-card-kicker{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--olive);margin:0 0 4px}
+    .hub-card-title{margin:0 0 6px;font-size:16px;font-weight:700;line-height:1.3;color:var(--cream)}
+    .hub-card-title a{color:var(--cream);text-decoration:none}
+    .hub-card-title a:hover{color:var(--yellow);text-decoration:underline;text-underline-offset:2px}
+    .hub-card p{margin:0;font-size:13.5px;line-height:1.5;color:var(--text)}
+    .hub-links{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:5px;font-size:13.5px}
+    .hub-links a{color:var(--olive);text-decoration:underline;text-underline-offset:2px}
+    .hub-links a:hover{color:var(--yellow)}
+    .hub-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
+    .hub-actions .btn{padding:7px 12px;font-size:13px;text-decoration:none}
+
     .work-list{margin:0;padding-left:1.15em}
     .work-list li{margin:0 0 12px}
     .work-list li:last-child{margin-bottom:0}
@@ -268,6 +284,58 @@
                         <button class="btn" onclick="switchTab(4)">Get in touch</button>
                     </div>
                 </div>
+                <section id="research-tools-inquiries" class="hub-section" aria-labelledby="h-hub">
+                    <h2 id="h-hub" class="hub-heading">Research, Tools &amp; Inquiries</h2>
+                    <div class="hub-grid">
+                        <article class="hub-card">
+                            <div>
+                                <p class="hub-card-kicker">Latest article · 30 Nov 2026</p>
+                                <h3 class="hub-card-title"><a href="/writing/household-incomes-2026.html">Household incomes fell as the economy kept growing</a></h3>
+                                <p>GDP can rise while the income households live on falls — OECD Q2 2026 data and charts.</p>
+                            </div>
+                            <div class="hub-actions">
+                                <a class="btn btn-accent" href="/writing/household-incomes-2026.html">Read article</a>
+                                <button type="button" class="btn" onclick="goWriting()">All writing</button>
+                            </div>
+                        </article>
+                        <article class="hub-card">
+                            <div>
+                                <p class="hub-card-kicker">Interactive tool · Data as of 11 Dec 2026</p>
+                                <h3 class="hub-card-title"><a href="/debt-clock/">Sovereign Debt Clock</a></h3>
+                                <p>Public and private debt for 11 countries with dated primary sources (IMF, Eurostat, OECD, ECB) and historical sparklines.</p>
+                            </div>
+                            <div class="hub-actions">
+                                <a class="btn btn-accent" href="/debt-clock/">Open debt clock</a>
+                                <a class="btn" href="/debt-clock/compare/">Compare countries</a>
+                            </div>
+                        </article>
+                        <article class="hub-card">
+                            <div>
+                                <p class="hub-card-kicker">Replication &amp; public code</p>
+                                <h3 class="hub-card-title">Open repositories on GitHub</h3>
+                                <ul class="hub-links">
+                                    <li><a href="https://github.com/eokinyo/Thesis_Work" target="_blank" rel="noopener">Thesis_Work</a> — MSc thesis replication (R &amp; Python)</li>
+                                    <li><a href="https://github.com/eokinyo/sportsAnalytics" target="_blank" rel="noopener">sportsAnalytics</a> — Football xG &amp; forecasting pipelines</li>
+                                    <li><a href="https://github.com/eokinyo/EllyOkinyo" target="_blank" rel="noopener">EllyOkinyo</a> — Site &amp; Debt Clock data pipeline</li>
+                                </ul>
+                            </div>
+                            <div class="hub-actions">
+                                <button type="button" class="btn" onclick="switchTab(1)">All research &amp; projects</button>
+                            </div>
+                        </article>
+                        <article class="hub-card">
+                            <div>
+                                <p class="hub-card-kicker">Inquiries</p>
+                                <h3 class="hub-card-title">Consulting, speaking &amp; research</h3>
+                                <p>Available for applied econometrics, time-series and labour-market data analysis, speaking, and research collaboration.</p>
+                            </div>
+                            <div class="hub-actions">
+                                <button type="button" class="btn btn-accent" onclick="switchTab(4)">Send an inquiry</button>
+                                <button type="button" class="btn" onclick="switchTab(2)">View CV</button>
+                            </div>
+                        </article>
+                    </div>
+                </section>
                 <div class="home-blocks">
                     <div class="grid2">
                         <div class="card">
@@ -282,11 +350,6 @@
                             <h2 class="sub">Research interests</h2>
                             <p style="margin:0">Labour markets, especially how downturns hit different groups. In Finland, unemployment among people of foreign background aged 20–64 was 16.7% in 2024, against 6.6% for people of Finnish background (<a href="https://stat.fi/en/publication/cm6uhzyb4edzf07uqd79p16ku">Statistics Finland</a>). Remittances and household finance, with a focus on Kenya's diaspora inflows and what drives them. Time-series econometrics and forecasting: volatility models, forecast evaluation, and when machine learning helps and when it doesn't.</p>
                         </div>
-                    </div>
-                    <div class="card no-print" style="margin-top:18px">
-                        <h2 class="sub">Debt clock</h2>
-                        <p style="margin:0 0 14px">Public and private debt for 11 countries, moving between official figures. Every number is an estimate with its date and source.</p>
-                        <a class="btn btn-accent" href="/debt-clock/" style="text-decoration:none">Open the debt clock</a>
                     </div>
                     <div id="latest-writing" class="card no-print" style="display:none"></div>
                 </div>

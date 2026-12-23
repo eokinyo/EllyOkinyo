@@ -1,0 +1,8 @@
+{
+  "name": "ellyokinyo-site",
+  "private": true,
+  "description": "ellyokinyo.com static site and Sovereign Debt Clock",
+  "scripts": {
+    "test": "node scripts/build-writing-index.js --check && node scripts/check-counters.js && node scripts/build-debt-clock.js --check && node scripts/test-public-surface.js && node scripts/test-debt-clock.js && node scripts/test-writing-index.js && node scripts/test-consent.js && node scripts/test-counters.js && node scripts/test-share.js && node scripts/test-cv-sort.js && node scripts/test-site-hygiene.mjs"
+  }
+}
