@@ -1,6 +1,6 @@
 {
   "schema_version": "1.1.0",
-  "generated_at": "2026-12-11T19:56:08Z",
+  "generated_at": "2026-12-21T11:56:04Z",
   "country": {
     "iso3": "NOR",
     "iso2": "NO",
@@ -19,46 +19,46 @@
     "to_eur": {
       "from": "NOK",
       "to": "EUR",
-      "value": 0.09323140033563303,
+      "value": 0.09345794392523366,
       "kind": "ecb_inverse",
-      "date": "2026-12-11",
+      "date": "2026-12-18",
       "source_name": "European Central Bank, euro foreign exchange reference rates",
       "source_url": "https://data-api.ecb.europa.eu/service/data/EXR/D.NOK.EUR.SP00.A?lastNObservations=1&format=csvdata",
-      "vintage": "ECB euro foreign exchange reference rates, observation date 2026-12-11",
-      "retrieved_at": "2026-12-11T19:55:57Z",
+      "vintage": "ECB euro foreign exchange reference rates, observation date 2026-12-18",
+      "retrieved_at": "2026-12-21T11:56:02Z",
       "derivation": "1 / ECB quote (NOK per EUR)",
       "quotes": [
         {
           "series_code": "EXR.D.NOK.EUR.SP00.A",
           "currency": "NOK",
-          "per_eur": 10.726,
-          "date": "2026-12-11"
+          "per_eur": 10.7,
+          "date": "2026-12-18"
         }
       ]
     },
     "to_usd": {
       "from": "NOK",
       "to": "USD",
-      "value": 0.10087637516315495,
+      "value": 0.1000373831775701,
       "kind": "ecb_cross",
-      "date": "2026-12-11",
+      "date": "2026-12-18",
       "source_name": "European Central Bank, euro foreign exchange reference rates",
       "source_url": "https://data-api.ecb.europa.eu/service/data/EXR/D.NOK+USD.EUR.SP00.A?lastNObservations=1&format=csvdata",
-      "vintage": "ECB euro foreign exchange reference rates, observation date 2026-12-11",
-      "retrieved_at": "2026-12-11T19:55:57Z",
+      "vintage": "ECB euro foreign exchange reference rates, observation date 2026-12-18",
+      "retrieved_at": "2026-12-21T11:56:02Z",
       "derivation": "ECB quote (USD per EUR) divided by ECB quote (NOK per EUR), both for the same date",
       "quotes": [
         {
           "series_code": "EXR.D.NOK.EUR.SP00.A",
           "currency": "NOK",
-          "per_eur": 10.726,
-          "date": "2026-12-11"
+          "per_eur": 10.7,
+          "date": "2026-12-18"
         },
         {
           "series_code": "EXR.D.USD.EUR.SP00.A",
           "currency": "USD",
-          "per_eur": 1.082,
-          "date": "2026-12-11"
+          "per_eur": 1.0704,
+          "date": "2026-12-18"
         }
       ]
     }
@@ -160,7 +160,7 @@
             "source_url": "https://api.imf.org/external/sdmx/2.1/data/IMF.RES,WEO/NOR.GGXWDG.A?startPeriod=2025&endPeriod=2025",
             "series_code": "GGXWDG",
             "vintage": "World Economic Outlook (October 2026); IMF.RES:WEO(9.0.0); published 2026-10-13",
-            "retrieved_at": "2026-12-11T19:55:49Z"
+            "retrieved_at": "2026-12-21T11:55:58Z"
           },
           {
             "id": "population_2025",
@@ -173,7 +173,7 @@
             "source_url": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_Demographic_Indicators_Medium.csv.gz",
             "series_code": "TPopulation1July (Variant Medium)",
             "vintage": "UN WPP 2024 revision, file dated 13 Dec 2024",
-            "retrieved_at": "2026-12-11T19:56:08Z",
+            "retrieved_at": "2026-12-21T11:56:04Z",
             "derivation": "Published in thousands; multiplied by 1000"
           }
         ]
@@ -237,7 +237,7 @@
             "source_url": "https://api.imf.org/external/sdmx/2.1/data/IMF.RES,WEO/NOR.GGXWDG_NGDP.A?startPeriod=2025&endPeriod=2025",
             "series_code": "GGXWDG_NGDP",
             "vintage": "World Economic Outlook (October 2026); IMF.RES:WEO(9.0.0); published 2026-10-13",
-            "retrieved_at": "2026-12-11T19:55:49Z"
+            "retrieved_at": "2026-12-21T11:55:58Z"
           },
           {
             "id": "debt_pct_gdp_2026",
@@ -250,7 +250,7 @@
             "source_url": "https://api.imf.org/external/sdmx/2.1/data/IMF.RES,WEO/NOR.GGXWDG_NGDP.A?startPeriod=2026&endPeriod=2026",
             "series_code": "GGXWDG_NGDP",
             "vintage": "World Economic Outlook (October 2026); IMF.RES:WEO(9.0.0); published 2026-10-13",
-            "retrieved_at": "2026-12-11T19:55:49Z"
+            "retrieved_at": "2026-12-21T11:55:58Z"
           }
         ]
       },
@@ -361,7 +361,7 @@
             "source_url": "https://stats.bis.org/api/v2/data/dataflow/BIS/WS_TC/2.0/Q.NO.P.A.M.XDC.A?lastNObservations=5&format=csv",
             "series_code": "WS_TC Q.NO.P.A.M.XDC.A",
             "vintage": "BIS WS_TC 2.0, latest observation 2026-Q2",
-            "retrieved_at": "2026-12-11T19:55:54Z",
+            "retrieved_at": "2026-12-21T11:56:01Z",
             "derivation": "Published in billions of national currency (unit multiplier 9)"
           },
           {
@@ -375,7 +375,7 @@
             "source_url": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_Demographic_Indicators_Medium.csv.gz",
             "series_code": "TPopulation1July (Variant Medium)",
             "vintage": "UN WPP 2024 revision, file dated 13 Dec 2024",
-            "retrieved_at": "2026-12-11T19:56:08Z",
+            "retrieved_at": "2026-12-21T11:56:04Z",
             "derivation": "Published in thousands; multiplied by 1000"
           },
           {
@@ -389,7 +389,7 @@
             "source_url": "https://stats.bis.org/api/v2/data/dataflow/BIS/WS_TC/2.0/Q.NO.P.A.M.XDC.A?lastNObservations=5&format=csv",
             "series_code": "WS_TC Q.NO.P.A.M.XDC.A",
             "vintage": "BIS WS_TC 2.0, latest observation 2026-Q2",
-            "retrieved_at": "2026-12-11T19:55:54Z",
+            "retrieved_at": "2026-12-21T11:56:01Z",
             "derivation": "Published in billions of national currency (unit multiplier 9)"
           },
           {
@@ -403,7 +403,7 @@
             "source_url": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_Demographic_Indicators_Medium.csv.gz",
             "series_code": "TPopulation1July (Variant Medium)",
             "vintage": "UN WPP 2024 revision, file dated 13 Dec 2024",
-            "retrieved_at": "2026-12-11T19:56:08Z",
+            "retrieved_at": "2026-12-21T11:56:04Z",
             "derivation": "Published in thousands; multiplied by 1000"
           }
         ]
@@ -468,7 +468,7 @@
             "source_url": "https://api.imf.org/external/sdmx/2.1/data/IMF.RES,WEO/NOR.GGXCNL.A?startPeriod=2026&endPeriod=2026",
             "series_code": "GGXCNL",
             "vintage": "World Economic Outlook (October 2026); IMF.RES:WEO(9.0.0); published 2026-10-13",
-            "retrieved_at": "2026-12-11T19:55:49Z"
+            "retrieved_at": "2026-12-21T11:55:58Z"
           }
         ]
       },
@@ -533,7 +533,7 @@
             "source_url": "https://api.imf.org/external/sdmx/2.1/data/IMF.RES,WEO/NOR.GGXONLB.A?startPeriod=2026&endPeriod=2026",
             "series_code": "GGXONLB",
             "vintage": "World Economic Outlook (October 2026); IMF.RES:WEO(9.0.0); published 2026-10-13",
-            "retrieved_at": "2026-12-11T19:55:49Z"
+            "retrieved_at": "2026-12-21T11:55:58Z"
           },
           {
             "id": "net_lending_2026",
@@ -546,7 +546,7 @@
             "source_url": "https://api.imf.org/external/sdmx/2.1/data/IMF.RES,WEO/NOR.GGXCNL.A?startPeriod=2026&endPeriod=2026",
             "series_code": "GGXCNL",
             "vintage": "World Economic Outlook (October 2026); IMF.RES:WEO(9.0.0); published 2026-10-13",
-            "retrieved_at": "2026-12-11T19:55:49Z"
+            "retrieved_at": "2026-12-21T11:55:58Z"
           }
         ]
       },
@@ -636,7 +636,7 @@
             "source_url": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/gov_10a_exp?format=JSON&lang=en&geo=FI&geo=SE&geo=NO&geo=DK&geo=DE&geo=FR&geo=IT&geo=UK&geo=US&geo=JP&geo=KE&sector=S13&cofog99=GF1002&na_item=TE&unit=PC_GDP&lastTimePeriod=3",
             "series_code": "gov_10a_exp A.PC_GDP.TE.GF1002.S13.NO",
             "vintage": "Eurostat gov_10a_exp",
-            "retrieved_at": "2026-12-11T19:55:59Z"
+            "retrieved_at": "2026-12-21T11:56:02Z"
           }
         ]
       },
@@ -678,7 +678,7 @@
             "source_url": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_Demographic_Indicators_Medium.csv.gz",
             "series_code": "TPopulation1July (Variant Medium)",
             "vintage": "UN WPP 2024 revision, file dated 13 Dec 2024",
-            "retrieved_at": "2026-12-11T19:56:08Z",
+            "retrieved_at": "2026-12-21T11:56:04Z",
             "derivation": "Published in thousands; multiplied by 1000"
           }
         ]
@@ -721,7 +721,7 @@
             "source_url": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
             "series_code": "PopTotal by AgeGrpStart (Variant Medium)",
             "vintage": "UN WPP 2024 revision",
-            "retrieved_at": "2026-12-11T19:56:08Z",
+            "retrieved_at": "2026-12-21T11:56:04Z",
             "derivation": "100 x population aged 65+ / population aged 15-64, from the 5-year age groups"
           }
         ]

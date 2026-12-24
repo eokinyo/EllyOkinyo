@@ -1,6 +1,6 @@
 {
   "schema_version": "1.1.0",
-  "generated_at": "2026-12-11T19:56:08Z",
+  "generated_at": "2026-12-21T11:56:04Z",
   "country": {
     "iso3": "KEN",
     "iso2": "KE",
@@ -20,14 +20,14 @@
       "value": null,
       "null_reason": {
         "code": "no_reference_rate",
-        "detail": "The ECB publishes no reference rate for KES (HTTP 404 at https://data-api.ecb.europa.eu/service/data/EXR/D.KES.EUR.SP00.A?lastNObservations=1&format=csvdata on 2026-12-11), so Kenya has no EUR or USD conversion in v1."
+        "detail": "The ECB publishes no reference rate for KES (HTTP 404 at https://data-api.ecb.europa.eu/service/data/EXR/D.KES.EUR.SP00.A?lastNObservations=1&format=csvdata on 2026-12-21), so Kenya has no EUR or USD conversion in v1."
       }
     },
     "to_usd": {
       "value": null,
       "null_reason": {
         "code": "no_reference_rate",
-        "detail": "The ECB publishes no reference rate for KES (HTTP 404 at https://data-api.ecb.europa.eu/service/data/EXR/D.KES.EUR.SP00.A?lastNObservations=1&format=csvdata on 2026-12-11), so Kenya has no EUR or USD conversion in v1."
+        "detail": "The ECB publishes no reference rate for KES (HTTP 404 at https://data-api.ecb.europa.eu/service/data/EXR/D.KES.EUR.SP00.A?lastNObservations=1&format=csvdata on 2026-12-21), so Kenya has no EUR or USD conversion in v1."
       }
     }
   },
@@ -134,7 +134,7 @@
             "source_url": "https://api.imf.org/external/sdmx/2.1/data/IMF.RES,WEO/KEN.GGXWDG.A?startPeriod=2025&endPeriod=2025",
             "series_code": "GGXWDG",
             "vintage": "World Economic Outlook (October 2026); IMF.RES:WEO(9.0.0); published 2026-10-13",
-            "retrieved_at": "2026-12-11T19:55:49Z"
+            "retrieved_at": "2026-12-21T11:55:58Z"
           },
           {
             "id": "population_2025",
@@ -147,7 +147,7 @@
             "source_url": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_Demographic_Indicators_Medium.csv.gz",
             "series_code": "TPopulation1July (Variant Medium)",
             "vintage": "UN WPP 2024 revision, file dated 13 Dec 2024",
-            "retrieved_at": "2026-12-11T19:56:08Z",
+            "retrieved_at": "2026-12-21T11:56:04Z",
             "derivation": "Published in thousands; multiplied by 1000"
           },
           {
@@ -161,7 +161,7 @@
             "source_url": "https://api.imf.org/external/sdmx/2.1/data/IMF.RES,WEO/KEN.GGXWDG.A?startPeriod=2026&endPeriod=2026",
             "series_code": "GGXWDG",
             "vintage": "World Economic Outlook (October 2026); IMF.RES:WEO(9.0.0); published 2026-10-13",
-            "retrieved_at": "2026-12-11T19:55:49Z"
+            "retrieved_at": "2026-12-21T11:55:58Z"
           },
           {
             "id": "population_2026",
@@ -174,7 +174,7 @@
             "source_url": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_Demographic_Indicators_Medium.csv.gz",
             "series_code": "TPopulation1July (Variant Medium)",
             "vintage": "UN WPP 2024 revision, file dated 13 Dec 2024",
-            "retrieved_at": "2026-12-11T19:56:08Z",
+            "retrieved_at": "2026-12-21T11:56:04Z",
             "derivation": "Published in thousands; multiplied by 1000"
           }
         ]
@@ -243,7 +243,7 @@
             "source_url": "https://api.imf.org/external/sdmx/2.1/data/IMF.RES,WEO/KEN.GGXWDG_NGDP.A?startPeriod=2025&endPeriod=2025",
             "series_code": "GGXWDG_NGDP",
             "vintage": "World Economic Outlook (October 2026); IMF.RES:WEO(9.0.0); published 2026-10-13",
-            "retrieved_at": "2026-12-11T19:55:49Z"
+            "retrieved_at": "2026-12-21T11:55:58Z"
           },
           {
             "id": "debt_pct_gdp_2026",
@@ -256,7 +256,7 @@
             "source_url": "https://api.imf.org/external/sdmx/2.1/data/IMF.RES,WEO/KEN.GGXWDG_NGDP.A?startPeriod=2026&endPeriod=2026",
             "series_code": "GGXWDG_NGDP",
             "vintage": "World Economic Outlook (October 2026); IMF.RES:WEO(9.0.0); published 2026-10-13",
-            "retrieved_at": "2026-12-11T19:55:49Z"
+            "retrieved_at": "2026-12-21T11:55:58Z"
           }
         ]
       },
@@ -360,8 +360,8 @@
             "source_name": "IMF Global Debt Database",
             "source_url": "https://api.imf.org/external/sdmx/2.1/data/IMF.FAD,GDD/KEN.F3T4_PS_POGDP_PT+B1GQ_V_XDC.A?startPeriod=2015",
             "series_code": "F3T4_PS_POGDP_PT",
-            "vintage": "IMF Global Debt Database (IMF.FAD,GDD), retrieved 2026-12-11",
-            "retrieved_at": "2026-12-11T19:55:59Z"
+            "vintage": "IMF Global Debt Database (IMF.FAD,GDD), retrieved 2026-12-21",
+            "retrieved_at": "2026-12-21T11:56:02Z"
           },
           {
             "id": "gdp_2023",
@@ -373,8 +373,8 @@
             "source_name": "IMF Global Debt Database",
             "source_url": "https://api.imf.org/external/sdmx/2.1/data/IMF.FAD,GDD/KEN.F3T4_PS_POGDP_PT+B1GQ_V_XDC.A?startPeriod=2015",
             "series_code": "B1GQ_V_XDC",
-            "vintage": "IMF Global Debt Database (IMF.FAD,GDD), retrieved 2026-12-11",
-            "retrieved_at": "2026-12-11T19:55:59Z"
+            "vintage": "IMF Global Debt Database (IMF.FAD,GDD), retrieved 2026-12-21",
+            "retrieved_at": "2026-12-21T11:56:02Z"
           },
           {
             "id": "population_2023",
@@ -387,7 +387,7 @@
             "source_url": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_Demographic_Indicators_Medium.csv.gz",
             "series_code": "TPopulation1July (Variant Medium)",
             "vintage": "UN WPP 2024 revision, file dated 13 Dec 2024",
-            "retrieved_at": "2026-12-11T19:56:08Z",
+            "retrieved_at": "2026-12-21T11:56:04Z",
             "derivation": "Published in thousands; multiplied by 1000"
           }
         ]
@@ -456,7 +456,7 @@
             "source_url": "https://api.imf.org/external/sdmx/2.1/data/IMF.RES,WEO/KEN.GGXCNL.A?startPeriod=2026&endPeriod=2026",
             "series_code": "GGXCNL",
             "vintage": "World Economic Outlook (October 2026); IMF.RES:WEO(9.0.0); published 2026-10-13",
-            "retrieved_at": "2026-12-11T19:55:49Z"
+            "retrieved_at": "2026-12-21T11:55:58Z"
           }
         ]
       },
@@ -525,7 +525,7 @@
             "source_url": "https://api.imf.org/external/sdmx/2.1/data/IMF.RES,WEO/KEN.GGXONLB.A?startPeriod=2026&endPeriod=2026",
             "series_code": "GGXONLB",
             "vintage": "World Economic Outlook (October 2026); IMF.RES:WEO(9.0.0); published 2026-10-13",
-            "retrieved_at": "2026-12-11T19:55:49Z"
+            "retrieved_at": "2026-12-21T11:55:58Z"
           },
           {
             "id": "net_lending_2026",
@@ -538,7 +538,7 @@
             "source_url": "https://api.imf.org/external/sdmx/2.1/data/IMF.RES,WEO/KEN.GGXCNL.A?startPeriod=2026&endPeriod=2026",
             "series_code": "GGXCNL",
             "vintage": "World Economic Outlook (October 2026); IMF.RES:WEO(9.0.0); published 2026-10-13",
-            "retrieved_at": "2026-12-11T19:55:49Z"
+            "retrieved_at": "2026-12-21T11:55:58Z"
           }
         ]
       },
@@ -632,7 +632,7 @@
             "source_url": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_Demographic_Indicators_Medium.csv.gz",
             "series_code": "TPopulation1July (Variant Medium)",
             "vintage": "UN WPP 2024 revision, file dated 13 Dec 2024",
-            "retrieved_at": "2026-12-11T19:56:08Z",
+            "retrieved_at": "2026-12-21T11:56:04Z",
             "derivation": "Published in thousands; multiplied by 1000"
           }
         ]
@@ -675,7 +675,7 @@
             "source_url": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
             "series_code": "PopTotal by AgeGrpStart (Variant Medium)",
             "vintage": "UN WPP 2024 revision",
-            "retrieved_at": "2026-12-11T19:56:08Z",
+            "retrieved_at": "2026-12-21T11:56:04Z",
             "derivation": "100 x population aged 65+ / population aged 15-64, from the 5-year age groups"
           }
         ]
