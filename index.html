@@ -153,6 +153,7 @@
     .work-list li{margin:0 0 12px}
     .work-list li:last-child{margin-bottom:0}
     .chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px}
+    .chips .nav-item[hidden]{display:none}
     .badge-notes{color:var(--yellow);border-color:rgba(250,189,47,.5);background:rgba(250,189,47,.12)}
     .draft-note{margin:-6px 0 18px;color:var(--muted);font-size:13px}
     a.btn{text-decoration:none}
@@ -420,7 +421,7 @@
                     <div class="chips no-print" id="blog-chips">
                         <button type="button" class="nav-item active" data-filter="all" onclick="setBlogFilter('all')">All</button>
                         <button type="button" class="nav-item" data-filter="economics" onclick="setBlogFilter('economics')">Economics</button>
-                        <button type="button" class="nav-item" data-filter="notes" onclick="setBlogFilter('notes')">Notes from Helsinki</button>
+                        <button type="button" class="nav-item" data-filter="notes" onclick="setBlogFilter('notes')" hidden>Notes from Helsinki</button>
                     </div>
                     <div id="blog-grid" class="grid2"></div>
                 </div>
@@ -1001,8 +1002,19 @@ function mergeWriting(blog, manifest) {
         history.replaceState({tab:BLOG_TAB,filter:blogFilter}, "", location.pathname+location.search+hash);
         showBlogList();
     }
+    /* The "Notes from Helsinki" chip shows only while at least one Notes post exists. */
+    function syncNotesChip(){
+        const chip=document.querySelector('#blog-chips .nav-item[data-filter="notes"]');
+        const hasNotes=writingPosts().some(function(p){ return postCategory(p)==="notes"; });
+        if(chip) chip.hidden=!hasNotes;
+        if(!hasNotes && blogFilter==="notes"){
+            blogFilter="all";
+            history.replaceState({tab:BLOG_TAB,filter:"all"}, "", location.pathname+location.search+"#writing");
+        }
+    }
     function showBlogList(){
         if(window.EOCounter) EOCounter.cancel();
+        syncNotesChip();
         document.getElementById("blog-post").classList.add("hidden");
         document.getElementById("blog-list").classList.remove("hidden");
         document.querySelectorAll("#blog-chips .nav-item").forEach(function(btn){
@@ -1013,7 +1025,7 @@ function mergeWriting(blog, manifest) {
             .filter(function(p){ return blogFilter==="all" || postCategory(p)===blogFilter; });
         renderLatestWriting();
         if(!sorted.length){
-            const msg=blogFilter==="economics"?"First Economics post coming soon.":(blogFilter==="notes"?"First Notes post coming soon.":"No posts yet.");
+            const msg="No posts yet.";
             g.innerHTML='<p class="empty">'+msg+'</p>';
             return;
         }
