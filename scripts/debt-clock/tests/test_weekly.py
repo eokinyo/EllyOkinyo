@@ -229,3 +229,18 @@ def test_gh_list_calls_pass_a_limit(tmp_path):
     for c in fake.calls:
         if c[:3] in (["gh", "label", "list"], ["gh", "issue", "list"]):
             assert "--limit" in c, c
+
+
+# ------------------------------------------------------------------ Rauta's follow-up (comment 7783407150)
+def test_cancelled_step_counts_as_failed():
+    assert weekly.failed_steps("Run the offline tests=success; Refresh the data=cancelled") == ["Refresh the data"]
+    assert weekly.failed_steps("Refresh the data=skipped; Install dependencies=success") == []
+
+
+def test_alert_names_a_cancelled_step(tmp_path):
+    env = dict(ENV, STEP_OUTCOMES="Check out main=success; Run the offline tests=cancelled; Refresh the data=skipped")
+    fake = FakeRunner({"gh label list": "debt-clock-alert\n", "gh issue list": ""})
+    assert weekly.alert(tmp_path / "missing.json", runner=fake, env=env) == 0
+    body = alert_body(fake)
+    assert "Failed step: Run the offline tests" in body
+    assert "The pipeline did not run" in body

@@ -161,12 +161,13 @@ def failure_detail(samples_failure):
 
 
 def failed_steps(outcomes):
-    """STEP_OUTCOMES is "name=outcome; name=outcome". Return the names whose outcome is failure."""
+    """STEP_OUTCOMES is "name=outcome; name=outcome". Return the names whose outcome is failure or
+    cancelled (a step stopped by a timeout or a cancelled run counts as failed)."""
     out = []
     for part in (outcomes or "").split(";"):
         if "=" in part:
             name, outcome = part.rsplit("=", 1)
-            if outcome.strip() == "failure":
+            if outcome.strip() in ("failure", "cancelled"):
                 out.append(name.strip())
     return out
 
