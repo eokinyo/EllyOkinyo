@@ -502,16 +502,22 @@ def run(out=DEFAULT_OUT, record=None, previous=None, max_jump=None, stale_months
     failure = None
     notes, warnings, cfg_list = [], [], []
     try:
+        # Validate the checks config before any network fetch.
         try:
-            if record:
-                from .recordings import Recorder
-                with Recorder(record):
+            checks_config.load(config)
+        except checks_config.ConfigError as exc:
+            failure = [f"config error: {exc}"]
+        if failure is None:
+            try:
+                if record:
+                    from .recordings import Recorder
+                    with Recorder(record):
+                        build_stage(stage)
+                else:
                     build_stage(stage)
-            else:
-                build_stage(stage)
-        except Exception as exc:  # any source or build error fails the run; the old output stays
-            failure = [f"fetch or build failed: {type(exc).__name__}: {exc}"]
-            traceback.print_exc()
+            except Exception as exc:  # any source or build error fails the run; the old output stays
+                failure = [f"fetch or build failed: {type(exc).__name__}: {exc}"]
+                traceback.print_exc()
         if failure is None:
             try:
                 cfg_list = checks_config.load(config)["known_stale"]

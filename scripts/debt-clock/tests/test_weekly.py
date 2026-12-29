@@ -184,12 +184,20 @@ def test_huge_integer_limit_raises_config_error(huge):
         checks_config.positive_finite(huge, "limit")
 
 
-def test_huge_integer_in_config_fails_the_run_with_a_report(tmp_path):
+def test_huge_integer_in_config_fails_the_run_with_a_report(tmp_path, monkeypatch):
     cfg = tmp_path / "config.json"
     cfg.write_text('{"known_stale": [], "flow_max_jump_share_of_stock": 1' + "0" * 400 + "}")
     with pytest.raises(checks_config.ConfigError):
         checks_config.load(cfg)
+    fetch_calls = []
+
+    def no_fetch(*args, **kwargs):
+        fetch_calls.append(True)
+        raise AssertionError("fetch called before the checks config was validated")
+
+    monkeypatch.setattr(weekly.pipeline, "build_stage", no_fetch)
     rc = weekly.pipeline.run(tmp_path / "samples", config=cfg)
+    assert fetch_calls == []
     assert rc == 1
     report = json.loads((tmp_path / "samples.failure.json").read_text())
     assert any("config error" in e and "finite" in e for e in report["errors"])
