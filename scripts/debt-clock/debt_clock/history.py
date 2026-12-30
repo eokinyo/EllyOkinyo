@@ -25,7 +25,7 @@ import time
 from pathlib import Path
 
 from .countries import COUNTRIES, EUROSTAT_GEO
-from .http import get, post_json
+from .http import get, post_json, response_outage
 from . import sources as S
 
 SCHEMA_VERSION = "1.2.0"
@@ -40,6 +40,12 @@ class HistoryError(RuntimeError):
     pass
 
 
+class HistoryOutage(HistoryError):
+    def __init__(self, message, response, url):
+        super().__init__(message)
+        self.debt_outage = response_outage(response, url, f"HistoryError: {message}")
+
+
 def need(cond, msg):
     if not cond:
         raise HistoryError(msg)
@@ -52,7 +58,10 @@ def fetch_text(url, headers=None, tries=4):
         if r.status_code == 200 and r.text.strip():
             return r.text
         time.sleep(3 * (i + 1))
-    raise HistoryError(f"{url} returned HTTP {r.status_code} with {len(r.text)} bytes after {tries} tries")
+    error = f"{url} returned HTTP {r.status_code} with {len(r.text)} bytes after {tries} tries"
+    if 500 <= r.status_code < 600:
+        raise HistoryOutage(error, r, url)
+    raise HistoryError(error)
 
 
 # ------------------------------------------------------------------ fetchers
@@ -116,6 +125,8 @@ def fetch_etk():
                       {"code": "Eläkelaki (Vastuulaitos)", "selection": {"filter": "item", "values": ["825"]}}],
             "response": {"format": "json-stat2"}}
     r = post_json(S.ETK_TABLE, body)
+    if 500 <= r.status_code < 600:
+        raise HistoryOutage(f"ETK {S.ETK_TABLE} returned HTTP {r.status_code}", r, S.ETK_TABLE)
     need(r.status_code == 200, f"ETK {S.ETK_TABLE} returned HTTP {r.status_code}")
     d = r.json()
     years = list(d["dimension"]["Vuosi"]["category"]["index"])

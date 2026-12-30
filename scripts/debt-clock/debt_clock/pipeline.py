@@ -35,7 +35,7 @@ from pathlib import Path
 
 import jsonschema
 
-from . import checks_config, compare, history, sample, sources
+from . import checks_config, compare, history, http, sample, sources
 from .countries import COUNTRIES
 from .source_check import build_rows, run_check, write_outputs
 
@@ -82,7 +82,7 @@ def build_stage(stage):
             raise PipelineError("history build failed: " + _detail(buf.getvalue()))
         buf = io.StringIO()
         with contextlib.redirect_stderr(buf):
-            rc = compare.main([])
+            rc = compare.main([], raise_outages=True)
         if rc != 0:
             raise PipelineError("compare build failed: " + _detail(buf.getvalue()))
     finally:
@@ -500,6 +500,7 @@ def run(out=DEFAULT_OUT, record=None, previous=None, max_jump=None, stale_months
     stage = work / "stage"
     stage.mkdir()
     failure = None
+    outage = None
     notes, warnings, cfg_list = [], [], []
     try:
         # Validate the checks config before any network fetch.
@@ -517,6 +518,7 @@ def run(out=DEFAULT_OUT, record=None, previous=None, max_jump=None, stale_months
                     build_stage(stage)
             except Exception as exc:  # any source or build error fails the run; the old output stays
                 failure = [f"fetch or build failed: {type(exc).__name__}: {exc}"]
+                outage = http.source_outage(exc)
                 traceback.print_exc()
         if failure is None:
             try:
@@ -532,7 +534,10 @@ def run(out=DEFAULT_OUT, record=None, previous=None, max_jump=None, stale_months
                     write_run_report(stage, warnings, notes, stale_months, cfg_list)
         if failure is not None:
             report = out.parent / (out.name + ".failure.json")
-            report.write_text(json.dumps({"failed_at": sources.now_utc(), "errors": failure}, indent=1, allow_nan=False) + "\n")
+            doc = {"failed_at": sources.now_utc(), "errors": failure}
+            if outage is not None:
+                doc["source_outage"] = outage
+            report.write_text(json.dumps(doc, indent=1, allow_nan=False) + "\n")
             print("PIPELINE FAILED, previous output left unchanged:\n  " + "\n  ".join(failure), file=sys.stderr)
             return 1
         publish(stage, out)

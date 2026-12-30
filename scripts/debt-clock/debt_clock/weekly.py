@@ -106,6 +106,27 @@ def refresh(repo=REPO, runner=run_cmd, pipeline_run=None):
     try:
         prun = pipeline_run or pipeline.run
         rc = prun(stage)
+        if rc == 1 and report.exists():
+            outage = json.loads(report.read_text(encoding="utf-8")).get("source_outage")
+            if outage:
+                message = (f"Debt clock refresh skipped: {outage['source']} is unavailable. "
+                           f"{outage['error']}. Published data was not changed.")
+                encoded = message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+                print(f"::warning::{encoded}", flush=True)
+                summary = os.environ.get("GITHUB_STEP_SUMMARY")
+                if summary:
+                    with open(summary, "a", encoding="utf-8") as fh:
+                        fh.write("### Debt clock refresh skipped\n\n"
+                                 f"- Source: {outage['source']}\n"
+                                 f"- Error: {outage['error']}\n\n"
+                                 "Published data was not changed.\n")
+                alert_rc = alert(report, runner=runner, skipped=outage)
+                if alert_rc != 0:
+                    set_output("result", "pipeline-failed")
+                    return 1
+                report.unlink()
+                set_output("result", "skipped-source-unavailable")
+                return 0
         if rc != 0:
             print(f"weekly refresh: the pipeline failed (exit {rc}); nothing staged", file=sys.stderr)
             set_output("result", "pipeline-failed")
@@ -171,7 +192,7 @@ def failed_steps(outcomes):
     return out
 
 
-def alert(failure_report, runner=run_cmd, env=None):
+def alert(failure_report, runner=run_cmd, env=None, skipped=None):
     env = os.environ if env is None else env
     if env.get("GITHUB_ACTIONS") != "true":
         print("weekly alert runs only inside GitHub Actions (GITHUB_ACTIONS=true); nothing done", file=sys.stderr)
@@ -190,6 +211,12 @@ def alert(failure_report, runner=run_cmd, env=None):
             + step_line
             + (f"Workflow run: {run_url}\n\n" if run_url else "")
             + "Errors:\n" + detail + "\n")
+    if skipped:
+        detail = "- Source: " + skipped["source"] + "\n" + detail
+        text = (f"The weekly debt clock refresh was skipped at {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M')} UTC "
+                "because an upstream source is unavailable. The published data was not changed.\n\n"
+                + (f"Workflow run: {run_url}\n\n" if run_url else "")
+                + "Errors:\n" + detail + "\n")
     labels = runner(["gh", "label", "list", "--limit", "1000", "--json", "name", "--jq", ".[].name"], check=False).stdout.split("\n")
     if ALERT_LABEL not in labels:
         runner(["gh", "label", "create", ALERT_LABEL, "--color", "B60205",

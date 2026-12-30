@@ -237,3 +237,50 @@ def test_gh_list_calls_pass_a_limit(tmp_path):
     for c in fake.calls:
         if c[:3] in (["gh", "label", "list"], ["gh", "issue", "list"]):
             assert "--limit" in c, c
+
+
+def test_source_outage_skips_weekly_refresh_and_alerts(repo, tmp_path, monkeypatch, capsys):
+    from debt_clock import http
+
+    before = {p: p.read_bytes() for p in repo.rglob("*") if p.is_file()}
+    summary = tmp_path / "summary.md"
+    for k, v in ENV.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    output = tmp_path / "output.txt"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    monkeypatch.setattr(http.time, "sleep", lambda _: None)
+    bis_calls = []
+
+    def down(out, **kw):
+        with Replay(REC, {"GET https://stats.bis.org/": (503, b"")}) as rp:
+            rc = weekly.pipeline.run(out, **kw)
+        bis_calls.append(sum(str(c).startswith("GET https://stats.bis.org/") for c in rp.calls))
+        return rc
+
+    try:
+        first = FakeRunner({"gh label list": "debt-clock-alert", "gh issue list": ""})
+        assert weekly.refresh(repo, runner=first, pipeline_run=down) == 0
+        body = alert_body(first)
+        assert ["gh", "issue", "create"] in [c[:3] for c in first.calls]
+        assert "BIS (stats.bis.org)" in body and "503" in body
+
+        second = FakeRunner({"gh label list": "debt-clock-alert", "gh issue list": "9"})
+        assert weekly.refresh(repo, runner=second, pipeline_run=down) == 0
+        comments = [c for c in second.calls if c[:3] == ["gh", "issue", "comment"]]
+        assert len(comments) == 1 and comments[0][3] == "9"
+        assert "BIS (stats.bis.org)" in alert_body(second)
+        assert not any(c[0] == "git" for c in first.calls + second.calls)
+        assert not any(c[:3] == ["gh", "issue", "create"] for c in second.calls)
+
+        assert bis_calls == [3, 3]
+        printed = capsys.readouterr().out
+        assert "::warning::" in printed and "BIS (stats.bis.org)" in printed and "503" in printed
+        text = summary.read_text()
+        assert "BIS (stats.bis.org)" in text and "503" in text
+        assert "result=skipped-source-unavailable" in output.read_text()
+        assert {p: p.read_bytes() for p in repo.rglob("*") if p.is_file()} == before
+        assert not (ROOT / "weekly-stage").exists()
+        assert not (ROOT / "weekly-stage.failure.json").exists()
+    finally:
+        (ROOT / "weekly-stage.failure.json").unlink(missing_ok=True)

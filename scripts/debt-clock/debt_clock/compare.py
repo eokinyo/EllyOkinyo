@@ -25,7 +25,7 @@ from pathlib import Path
 
 from .countries import COUNTRIES
 from . import sources as S
-from .history import HistoryError, SAMPLES, SDMX_CSV, fetch_text, fetch_gdd_kenya, need, close, qindex
+from .history import HistoryError, HistoryOutage, SAMPLES, SDMX_CSV, fetch_text, fetch_gdd_kenya, need, close, qindex
 
 SCHEMA_VERSION = "1.2.0"
 OUT = SAMPLES / "compare.json"
@@ -145,7 +145,7 @@ def build(raw, retrieved):
             "sources": src, "countries": countries, "fx": fx, "series": out}
 
 
-def main(argv=None):
+def main(argv=None, raise_outages=False):
     retrieved = {"run": S.now_utc()}
     raw = {"urls": {}, "country": {}, "history": {}}
     for c in COUNTRIES:
@@ -159,6 +159,8 @@ def main(argv=None):
         retrieved["wpp"] = S.now_utc()
         doc = build(raw, retrieved)
     except HistoryError as exc:
+        if raise_outages and isinstance(exc, HistoryOutage):
+            raise
         print(f"Compare build FAILED, nothing written: {exc}", file=sys.stderr)
         return 1
     fd, tmp = tempfile.mkstemp(dir=SAMPLES, suffix=".part")
